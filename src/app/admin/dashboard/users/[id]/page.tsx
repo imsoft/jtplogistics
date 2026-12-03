@@ -15,6 +15,7 @@ import { ContactPersonsCards } from "@/components/dashboard/users/contact-person
 import { groupContactsByPerson } from "@/lib/contacts";
 import { CarrierRouteUnlockRequests } from "@/components/dashboard/users/carrier-route-unlock-requests";
 import { CarrierRoutesManager } from "@/components/dashboard/users/carrier-routes-manager";
+import { CarrierRouteAdder } from "@/components/dashboard/users/carrier-route-adder";
 import { ProviderTariffButton } from "@/components/dashboard/providers/provider-tariff-button";
 import { DeleteUserButton } from "@/components/dashboard/users/delete-user-button";
 import type { UserRole } from "@/types/user.types";
@@ -312,9 +313,15 @@ export default async function UserProfilePage({
               initialCanEditTarget={user.canEditTarget}
               initialCanAddRoutes={user.canAddRoutes}
             />
+            {!user.parentCarrierId && <CarrierRouteAdder carrierId={user.id} />}
           </CardContent>
           <CardContent className="px-0 pb-0">
-            <CarrierRoutesManager routes={carrierRoutes} />
+            {/* La llave cambia al agregar o cambiar rutas: así la tabla toma los datos nuevos. */}
+            <CarrierRoutesManager
+              key={carrierRoutes.map((r) => `${r.id}:${r.carrierTarget ?? ""}`).join("|")}
+              routes={carrierRoutes}
+              carrierId={user.id}
+            />
           </CardContent>
         </Card>
       )}

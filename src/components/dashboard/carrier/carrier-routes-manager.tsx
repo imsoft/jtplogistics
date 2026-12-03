@@ -552,7 +552,9 @@ export function CarrierRoutesManager({
 
                       const isApproved = unlockApprovedByRouteId[route.id] ?? false;
                       const isRequested = unlockRequestedByRouteId[route.id] ?? false;
-                      const isLocked = isOriginallySelected && !canEditRoutes && !isApproved;
+                      // Una ruta que JTP le asignó sin costo se puede cotizar la primera vez.
+                      const awaitingFirstQuote = isOriginallySelected && !(originalTargetByRouteId[route.id] ?? "").trim();
+                      const isLocked = isOriginallySelected && !canEditRoutes && !isApproved && !awaitingFirstQuote;
                       // Ruta guardada, bloqueada y en rojo: puede contactar a pricing o solicitar desbloqueo.
                       const canAskUnlock = showSemaforo && isLocked && (statusByRouteId[route.id] ?? null) === "rojo";
                       const contactDraft = `Hola, quiero hablar con el gerente de compras de JTP sobre la ruta ${route.origin} → ${route.destination} (${pageTitle}).`;

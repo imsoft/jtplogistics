@@ -164,7 +164,7 @@ export function ShipmentForm({
   // Origen y destino: solo las rutas asignadas al cliente elegido (su ficha →
   // Editar → Seleccionar rutas). Sin cliente no hay opciones.
   const selectedClientId = clients.find((x) => x.name.trim().toLowerCase() === client.trim().toLowerCase())?.id;
-  const [clientRoutes, setClientRoutes] = useState<{ for: string; list: { origin: string; destination: string }[] } | null>(null);
+  const [clientRoutes, setClientRoutes] = useState<{ for: string; list: { origin: string; destination: string; unitType?: string }[] } | null>(null);
   useEffect(() => {
     if (!selectedClientId) return;
     let cancelled = false;
@@ -478,7 +478,11 @@ export function ShipmentForm({
               // Otra carga: su primera entrega; si es la misma, se queda la que estaba.
               if (pickedPair?.originAddress === addr) return;
               const first = matchingPairs.find((p) => p.originAddress === addr);
-              if (first) setPickedPairId(first.id);
+              if (first) {
+                setPickedPairId(first.id);
+                // La dirección es de una ruta: su tipo de unidad se pone solo.
+                if (first.unitType) setUnit(first.unitType);
+              }
               setKeepSavedAddresses(false);
             }}
           />
@@ -492,6 +496,9 @@ export function ShipmentForm({
             onValueChange={(v) => {
               setDestination(v);
               forgetAddresses();
+              // Si el cliente tiene esa ruta con un solo tipo de unidad, se pone solo.
+              const types = [...new Set(routes.filter((r) => r.origin === origin && r.destination === v).map((r) => r.unitType).filter(Boolean))];
+              if (types.length === 1) setUnit(types[0]!);
             }}
             options={destinationOptions.map((d) => ({value: d, label: d}))}
             disabled={isClosed || !origin.trim() || destinationOptions.length === 0}
@@ -506,6 +513,8 @@ export function ShipmentForm({
               onPick={(id) => {
                 setPickedPairId(id);
                 setKeepSavedAddresses(false);
+                const pair = matchingPairs.find((p) => p.id === id);
+                if (pair?.unitType) setUnit(pair.unitType);
               }}
             />
           )}
@@ -794,6 +803,8 @@ export function ShipmentForm({
 interface AddressPair {
   id: string;
   routeId: string;
+  /** Tipo de unidad de la ruta de esa dirección (torton, caja…). */
+  unitType?: string;
   origin: string;
   destination: string;
   originAddress: string;

@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { formatMxn } from "@/lib/utils";
+import { formatMxn, formatMxnLive, parseMxn } from "@/lib/utils";
 
 interface CarrierRouteListItem {
   id: string;
@@ -35,12 +35,14 @@ interface CarrierRouteListItem {
 
 interface CarrierRoutesManagerProps {
   routes: CarrierRouteListItem[];
+  /** Con él, JTP puede cambiar el costo del proveedor en cada ruta. */
+  carrierId?: string;
   onRouteDeleted?: (routeId: string) => void;
   /** Vista de solo lectura: oculta la columna de acción y el botón de desvincular. */
   readOnly?: boolean;
 }
 
-export function CarrierRoutesManager({ routes, onRouteDeleted, readOnly = false }: CarrierRoutesManagerProps) {
+export function CarrierRoutesManager({ routes, carrierId, onRouteDeleted, readOnly = false }: CarrierRoutesManagerProps) {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [routesToShow, setRoutesToShow] = useState(routes);
   const [savingTerms, setSavingTerms] = useState<string | null>(null);
@@ -79,6 +81,27 @@ export function CarrierRoutesManager({ routes, onRouteDeleted, readOnly = false 
       toast.error(e instanceof Error ? e.message : "No se pudo guardar la condición");
     } finally {
       setSavingTerms(null);
+    }
+  }
+
+  /** JTP cambia el costo del proveedor en esa ruta (al salir del campo). */
+  async function handleCostBlur(carrierRouteId: string, value: string) {
+    if (!carrierId) return;
+    const current = routesToShow.find((r) => r.id === carrierRouteId);
+    const next = parseMxn(value) ?? null;
+    if ((current?.carrierTarget ?? null) === next) return;
+    try {
+      const res = await fetch(`/api/admin/carriers/${carrierId}/routes`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ carrierRouteId, carrierTarget: next }),
+      });
+      const d = (await res.json().catch(() => ({}))) as { error?: string; carrierTarget?: number | null };
+      if (!res.ok) throw new Error(d.error ?? "No se pudo guardar el costo");
+      setRoutesToShow((prev) => prev.map((r) => (r.id === carrierRouteId ? { ...r, carrierTarget: d.carrierTarget ?? null } : r)));
+      toast.success("Costo guardado");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo guardar el costo");
     }
   }
 
@@ -143,9 +166,20 @@ export function CarrierRoutesManager({ routes, onRouteDeleted, readOnly = false 
             <span className="font-mono text-sm text-muted-foreground">
               {cr.route.target != null ? `$${formatMxn(cr.route.target)}` : "—"}
             </span>
-            <span className="font-mono text-sm font-medium">
-              {cr.carrierTarget != null ? `$${formatMxn(cr.carrierTarget)}` : "—"}
-            </span>
+            {readOnly || !carrierId ? (
+              <span className="font-mono text-sm font-medium">
+                {cr.carrierTarget != null ? `$${formatMxn(cr.carrierTarget)}` : "—"}
+              </span>
+            ) : (
+              <Input
+                defaultValue={cr.carrierTarget != null ? formatMxn(cr.carrierTarget) : ""}
+                onChange={(e) => (e.target.value = formatMxnLive(e.target.value))}
+                onBlur={(e) => handleCostBlur(cr.id, e.target.value)}
+                inputMode="decimal"
+                aria-label={`Costo del proveedor en ${cr.route.origin} → ${cr.route.destination}`}
+                className="h-8 font-mono text-sm"
+              />
+            )}
             {(() => {
               const jtp = cr.route.target;
               const carrier = cr.carrierTarget;

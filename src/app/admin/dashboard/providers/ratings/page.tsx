@@ -45,7 +45,10 @@ function ScoreBar({ label, value, color }: { label: string; value: number | null
 
 // ── Score badge ──────────────────────────────────────────────────────────────
 
-function ScoreBadge({ score }: { score: number }) {
+function ScoreBadge({ score }: { score: number | null }) {
+  if (score === null) {
+    return <span className="rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-600">Sin embarques</span>;
+  }
   const color =
     score >= 90 ? "bg-green-100 text-green-800" :
     score >= 75 ? "bg-blue-100 text-blue-800" :
@@ -306,7 +309,7 @@ export default function CarrierRatingsPage() {
   const [isLoaded, setIsLoaded] = useState(false);
   const [search, setSearch] = useState("");
   const [starFilter, setStarFilter] = useState("all");
-  const [minShipments, setMinShipments] = useState("1");
+  const [minShipments, setMinShipments] = useState("0");
   const [monthlyFor, setMonthlyFor] = useState<string | null>(null);
 
   useEffect(() => {
@@ -324,21 +327,24 @@ export default function CarrierRatingsPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const min = parseInt(minShipments, 10) || 1;
+    const min = parseInt(minShipments, 10) || 0;
     return ratings.filter((r) => {
       if (q && !r.legalName.toLowerCase().includes(q)) return false;
-      if (starFilter !== "all" && Math.floor(r.manualStars ?? r.stars) !== parseInt(starFilter, 10)) return false;
+      const shown = r.manualStars ?? r.stars;
+      if (starFilter !== "all" && (shown === null || Math.floor(shown) !== parseInt(starFilter, 10))) return false;
       if (r.totalShipments < min) return false;
       return true;
     });
   }, [ratings, search, starFilter, minShipments]);
 
   // KPIs
-  const avgScore = ratings.length > 0
-    ? Math.round(ratings.reduce((s, r) => s + r.overallScore, 0) / ratings.length)
+  // El promedio solo cuenta a quienes tienen embarques.
+  const scored = ratings.filter((r) => r.overallScore !== null);
+  const avgScore = scored.length > 0
+    ? Math.round(scored.reduce((sum, r) => sum + (r.overallScore ?? 0), 0) / scored.length)
     : null;
-  const topCarriers = ratings.filter((r) => r.stars >= 4).length;
-  const criticalCarriers = ratings.filter((r) => r.stars <= 2).length;
+  const topCarriers = ratings.filter((r) => (r.manualStars ?? r.stars ?? 0) >= 4).length;
+  const criticalCarriers = ratings.filter((r) => { const v = r.manualStars ?? r.stars; return v !== null && v <= 2; }).length;
 
   return (
     <div className="min-w-0 space-y-6">
@@ -431,8 +437,9 @@ export default function CarrierRatingsPage() {
             />
             <AppSelect
               value={minShipments}
-              onValueChange={(v) => setMinShipments(v || "1")}
+              onValueChange={(v) => setMinShipments(v || "0")}
               options={[
+                {value: "0", label: "Todos los proveedores"},
                 {value: "1", label: "Mín. 1 embarque"},
                 {value: "3", label: "Mín. 3 embarques"},
                 {value: "5", label: "Mín. 5 embarques"},

@@ -20,8 +20,10 @@ export async function GET() {
       // se le muestran ni en su panel principal ni al elegir rutas.
       // Sus selecciones sobre rutas no activas se conservan en la base de datos
       // (el admin las sigue viendo); simplemente quedan ocultas para él.
+      // Más las que JTP le asignó (las que se le mandan por WhatsApp), aunque
+      // no estén activas: son justo las que tiene que cotizar.
       prisma.route.findMany({
-        where: { status: "active" },
+        where: { OR: [{ status: "active" }, { carrierRoutes: { some: { carrierId } } }] },
         orderBy: { createdAt: "desc" },
         include: { unitTargets: true },
       }),
@@ -178,7 +180,9 @@ export async function PUT(request: NextRequest) {
     const unauthorizedUpdates = toUpdate.filter((item) => {
       const prev = existingMap.get(`${item.routeId}:${item.unitType}`)!;
       const targetChanged = (prev.carrierTarget ?? null) !== (item.carrierTarget ?? null);
-      return targetChanged && !canEditGlobally && !prev.editUnlockApproved;
+      // Una ruta que JTP le asignó sin costo la puede cotizar la primera vez.
+      const firstCapture = prev.carrierTarget == null;
+      return targetChanged && !firstCapture && !canEditGlobally && !prev.editUnlockApproved;
     });
 
     if (unauthorizedDeletes.length > 0 || unauthorizedUpdates.length > 0) {
@@ -214,7 +218,7 @@ export async function PUT(request: NextRequest) {
     // Update existing routes that have permission (global or per-route unlock)
     for (const item of toUpdate) {
       const prev = existingMap.get(`${item.routeId}:${item.unitType}`)!;
-      if (!canEditGlobally && !prev.editUnlockApproved) {
+      if (!canEditGlobally && !prev.editUnlockApproved && prev.carrierTarget != null) {
         // Fila con target bloqueado: solo se permite actualizar el volumen mensual.
         if ((prev.carrierWeeklyVolume ?? null) !== (item.carrierWeeklyVolume ?? null)) {
           ops.push(

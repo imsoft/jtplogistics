@@ -11,7 +11,7 @@ export interface IntlPlace {
   country: "MX" | "US";
   state: string;
   city: string;
-  /** Código postal (ZIP); se pide en Estados Unidos. */
+  /** Código postal (ZIP en Estados Unidos); se pide en origen y destino. */
   zip?: string;
 }
 
@@ -30,7 +30,7 @@ export function IntlPlacePicker({ label, value, onChange }: { label: string; val
   const cities = groups.find((g) => g.value === value.state)?.items ?? [];
   const isUs = value.country === "US";
   return (
-    <div className={`grid gap-4 ${isUs ? "sm:grid-cols-4" : "sm:grid-cols-3"}`}>
+    <div className="grid gap-4 sm:grid-cols-4">
       <div className="space-y-2">
         <Label>País ({label.toLowerCase()})</Label>
         <AppSelect
@@ -59,20 +59,18 @@ export function IntlPlacePicker({ label, value, onChange }: { label: string; val
           className="w-full"
         />
       </div>
-      {isUs && (
-        <div className="space-y-2">
-          <Label htmlFor={`zip-${label}`}>Código postal ({label.toLowerCase()})</Label>
-          <Input
-            id={`zip-${label}`}
-            inputMode="numeric"
-            maxLength={10}
-            value={value.zip ?? ""}
-            onChange={(e) => onChange({ ...value, zip: e.target.value.replace(/[^0-9-]/g, "") })}
-            className="w-full"
-          />
-          <p className="text-muted-foreground text-xs">ZIP de 5 dígitos (p. ej. 78040).</p>
-        </div>
-      )}
+      <div className="space-y-2">
+        <Label htmlFor={`zip-${label}`}>Código postal ({label.toLowerCase()})</Label>
+        <Input
+          id={`zip-${label}`}
+          inputMode="numeric"
+          maxLength={10}
+          value={value.zip ?? ""}
+          onChange={(e) => onChange({ ...value, zip: e.target.value.replace(/[^0-9-]/g, "") })}
+          className="w-full"
+        />
+        <p className="text-muted-foreground text-xs">{isUs ? "ZIP de 5 dígitos (p. ej. 78040)." : "5 dígitos (p. ej. 45640)."}</p>
+      </div>
     </div>
   );
 }

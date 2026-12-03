@@ -73,8 +73,14 @@ export function UsersTable({
     if (defaultRole !== "carrier") return;
     fetch("/api/admin/carriers/ratings")
       .then((r) => (r.ok ? r.json() : []))
-      .then((list: { legalName: string; stars: number; manualStars: number | null }[]) =>
-        setStarsByLegalName(new Map(list.map((x) => [ratingKey(x.legalName), x.manualStars ?? x.stars])))
+      .then((list: { legalName: string; stars: number | null; manualStars: number | null }[]) =>
+        setStarsByLegalName(
+          new Map(
+            list
+              .map((x) => [ratingKey(x.legalName), x.manualStars ?? x.stars] as const)
+              .filter((e): e is readonly [string, number] => e[1] !== null)
+          )
+        )
       )
       .catch(() => setStarsByLegalName(new Map()));
   }, [defaultRole]);

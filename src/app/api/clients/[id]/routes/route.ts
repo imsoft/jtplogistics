@@ -231,3 +231,35 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     return fail(e, "PUT");
   }
 }
+
+/**
+ * DELETE ?clientRouteId= — le quita una ruta al cliente (desde la edición del
+ * cliente). Antes solo se podía desmarcando en "Seleccionar rutas".
+ */
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  try {
+    const session = await requireModuleAccess(MODULE, "update");
+    const { id } = await params;
+    const clientRouteId = request.nextUrl.searchParams.get("clientRouteId") ?? "";
+    const row = await prisma.clientRoute.findFirst({
+      where: { id: clientRouteId, clientId: id },
+      include: { route: { select: { origin: true, destination: true } }, client: { select: { name: true } } },
+    });
+    if (!row) return Response.json({ error: "No encontrado" }, { status: 404 });
+    await prisma.clientRoute.delete({ where: { id: row.id } });
+    void logAudit({
+      resource: "client_routes",
+      resourceId: id,
+      resourceLabel: `${row.client.name} rutas`,
+      action: "deleted",
+      userId: session.user.id,
+      userName: session.user.name,
+      changes: [{ field: "route", label: "Ruta quitada", from: `${row.route.origin} → ${row.route.destination} (${row.unitType || "—"})`, to: null }],
+    });
+    return Response.json({ ok: true });
+  } catch (e) {
+    if (e instanceof Response) return e;
+    console.error("[clients/:id/routes] DELETE", e);
+    return Response.json({ error: "Error interno del servidor" }, { status: 500 });
+  }
+}

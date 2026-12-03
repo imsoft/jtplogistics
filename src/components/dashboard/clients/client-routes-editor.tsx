@@ -1,5 +1,8 @@
 "use client";
 
+import { Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { removeItem, useConfirm } from "@/components/ui/confirm-provider";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Route as RouteIcon } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -82,14 +85,31 @@ export function useClientRoutesEditor(clientId: string | undefined) {
     }
   }, [clientId, routes, targets, volumes]);
 
-  return { routes, routesLoaded, targets, volumes, setTarget, setVolume, reload, saveTargets };
+  /** Le quita la ruta al cliente (pregunta antes en la tarjeta). */
+  const removeRoute = useCallback(
+    async (clientRouteId: string) => {
+      if (!clientId) return false;
+      const res = await fetch(`${clientRoutesEndpoint(clientId)}?clientRouteId=${encodeURIComponent(clientRouteId)}`, { method: "DELETE" });
+      if (!res.ok) {
+        toast.error("No se pudo quitar la ruta.");
+        return false;
+      }
+      setRoutes((prev) => prev.filter((r) => r.clientRouteId !== clientRouteId));
+      toast.success("Ruta quitada del cliente.");
+      return true;
+    },
+    [clientId]
+  );
+
+  return { routes, routesLoaded, targets, volumes, setTarget, setVolume, reload, saveTargets, removeRoute };
 }
 
 type Editor = ReturnType<typeof useClientRoutesEditor>;
 
 /** Tarjeta con la tarifa y el volumen semanal de cada ruta asignada. */
 export function ClientRoutesEditorCard({ editor }: { editor: Editor }) {
-  const { routes, routesLoaded, targets, volumes, setTarget, setVolume } = editor;
+  const { routes, routesLoaded, targets, volumes, setTarget, setVolume, removeRoute } = editor;
+  const confirm = useConfirm();
   const unitTypes = useUnitTypes();
   const unitTypeLabel = useMemo(() => {
     const map: Record<string, string> = {};
@@ -116,16 +136,17 @@ export function ClientRoutesEditorCard({ editor }: { editor: Editor }) {
               </div>
               <div className="overflow-x-auto">
                 <div className="min-w-140">
-                  <div className="grid grid-cols-[1fr_minmax(120px,1fr)_minmax(100px,1fr)_minmax(80px,1fr)] gap-x-6 border-b bg-muted/20 px-4 py-1.5 text-xs font-medium text-muted-foreground">
+                  <div className="grid grid-cols-[1fr_minmax(120px,1fr)_minmax(100px,1fr)_minmax(80px,1fr)_40px] gap-x-6 border-b bg-muted/20 px-4 py-1.5 text-xs font-medium text-muted-foreground">
                     <span>Ruta</span>
                     <span>Tarifa</span>
                     <span>Vol/sem</span>
                     <span>Estado</span>
+                    <span className="sr-only">Quitar</span>
                   </div>
                   {items.map((route) => (
                     <div
                       key={route.clientRouteId}
-                      className="grid grid-cols-[1fr_minmax(120px,1fr)_minmax(100px,1fr)_minmax(80px,1fr)] gap-x-6 items-center border-b px-4 py-3 last:border-0 transition-colors hover:bg-blue-50"
+                      className="grid grid-cols-[1fr_minmax(120px,1fr)_minmax(100px,1fr)_minmax(80px,1fr)_40px] gap-x-6 items-center border-b px-4 py-3 last:border-0 transition-colors hover:bg-blue-50"
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">
@@ -158,6 +179,18 @@ export function ClientRoutesEditorCard({ editor }: { editor: Editor }) {
                       <Badge variant={ROUTE_STATUS_VARIANT[route.status] ?? "outline"} className="text-xs">
                         {ROUTE_STATUS_LABELS[route.status as keyof typeof ROUTE_STATUS_LABELS] ?? route.status}
                       </Badge>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        aria-label={`Quitar ${route.origin} → ${route.destination}`}
+                        onClick={async () => {
+                          if (await confirm(removeItem(`la ruta ${route.origin} → ${route.destination} de este cliente`, true))) await removeRoute(route.clientRouteId);
+                        }}
+                      >
+                        <Trash2 className="text-destructive size-4" />
+                      </Button>
                     </div>
                   ))}
                 </div>

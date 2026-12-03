@@ -28,10 +28,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     const rows = await prisma.clientAddressPair.findMany({
       where: { clientId: id },
       orderBy: [{ originAddress: "asc" }, { destinationAddress: "asc" }],
-      select: { id: true, routeId: true, originAddress: true, destinationAddress: true, route: { select: { origin: true, destination: true } } },
+      select: { id: true, routeId: true, originAddress: true, destinationAddress: true, route: { select: { origin: true, destination: true, unitType: true } } },
     });
     // Con origen y destino de la ruta: el embarque los empata por ciudad.
-    return Response.json(rows.map(({ route, ...p }) => ({ ...p, origin: route.origin, destination: route.destination })));
+    // El tipo de unidad de la ruta: al elegir la dirección, el embarque ya sabe si es torton, caja…
+    return Response.json(rows.map(({ route, ...p }) => ({ ...p, origin: route.origin, destination: route.destination, unitType: route.unitType })));
   } catch (e) {
     return fail(e, "GET");
   }

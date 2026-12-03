@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { InfoRow } from "@/components/dashboard/users/info-row";
+import { ShipmentMoneyCards } from "@/components/dashboard/resources/shipment-money-cards";
 import { shipmentLockReason } from "@/lib/shipment-lock";
 import { useResourceEdit } from "@/hooks/use-resource-edit";
 import { useUnitTypes } from "@/hooks/use-unit-types";
@@ -13,7 +14,7 @@ import { useIncidentTypes } from "@/hooks/use-incident-types";
 import { IncidentTypeBadge } from "@/components/dashboard/resources/incident-type-badge";
 import { useCollaboratorPermissions } from "@/hooks/use-collaborator-permissions";
 import { formatIncidentYesNo } from "@/lib/incident-yes-no";
-import { formatMxn, formatPhone } from "@/lib/utils";
+import { formatPhone } from "@/lib/utils";
 import { SHIPMENT_STATUS_CONFIG, shipmentStatusDisplay } from "@/components/dashboard/resources/shipments-table";
 import { ShipmentTimeline } from "@/components/dashboard/resources/shipment-timeline";
 import { ShipmentBillingCard } from "@/components/dashboard/billing/shipment-billing-card";
@@ -117,13 +118,6 @@ export default function CollaboratorShipmentProfilePage() {
             <InfoRow label="Recolección" value={fmtDate(shipment.pickupDate)} />
             <InfoRow label="Entrega" value={fmtDate(shipment.deliveryDate)} />
             <InfoRow label="Proveedor (transportista)" value={shipment.legalName} />
-            {/* Solo llegan si quien consulta puede ver Finanzas. */}
-            {"sale" in shipment && (
-              <InfoRow label="Tarifa de venta" value={shipment.sale != null ? `$${formatMxn(shipment.sale)}` : null} />
-            )}
-            {"cost" in shipment && (
-              <InfoRow label="Tarifa de compra" value={shipment.cost != null ? `$${formatMxn(shipment.cost)}` : null} />
-            )}
           </CardContent>
         </Card>
 
@@ -143,6 +137,9 @@ export default function CollaboratorShipmentProfilePage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Venta y compra por separado, cada una con sus costos extra (solo con Finanzas). */}
+      <ShipmentMoneyCards shipment={shipment} />
 
       {(shipment.comments || shipment.incident || shipment.incidentType) && (
         <Card>
