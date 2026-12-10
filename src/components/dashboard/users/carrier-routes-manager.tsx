@@ -1,7 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { Percent, Trash2, X } from "lucide-react";
+import { Label } from "@/components/ui/label";
+import { InfoHint } from "@/components/ui/info-hint";
+import { SAVE_CHANGES, removeItem, useConfirm } from "@/components/ui/confirm-provider";
+import { tariffYear, withIncrease, yearsOf } from "@/lib/client-route-prices";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -25,6 +29,8 @@ interface CarrierRouteListItem {
   terms?: string | null;
   editUnlockRequested: boolean;
   editUnlockApproved: boolean;
+  /** Costo de cada año; el del año en curso es `carrierTarget`. */
+  prices?: { year: number; target: number }[];
   route: {
     origin: string;
     destination: string;
@@ -46,11 +52,104 @@ export function CarrierRoutesManager({ routes, carrierId, onRouteDeleted, readOn
   const [deleting, setDeleting] = useState<string | null>(null);
   const [routesToShow, setRoutesToShow] = useState(routes);
   const [savingTerms, setSavingTerms] = useState<string | null>(null);
+  const confirm = useConfirm();
+  const current = tariffYear();
+  // Costos de los demás años (el del año en curso es carrierTarget).
+  const [yearPrices, setYearPrices] = useState<Record<string, Record<number, number | null>>>(() =>
+    Object.fromEntries(routes.map((r) => [r.id, Object.fromEntries((r.prices ?? []).filter((p) => p.year !== current).map((p) => [p.year, p.target]))]))
+  );
+  const [extraYears, setExtraYears] = useState<number[]>([]);
+  const [hiddenYears, setHiddenYears] = useState<number[]>([]);
+  const years = useMemo(
+    () => [...new Set([...yearsOf(routes.map((r) => ({ prices: r.prices ?? [] })), current), ...extraYears])].filter((y) => !hiddenYears.includes(y)).sort((a, b) => a - b),
+    [routes, current, extraYears, hiddenYears]
+  );
+  const otherYears = years.filter((y) => y !== current);
+  const [increaseOpen, setIncreaseOpen] = useState(false);
+  const [percent, setPercent] = useState("");
+  const editable = !readOnly && !!carrierId;
+  const costOf = (cr: CarrierRouteListItem, year: number) => (year === current ? cr.carrierTarget : yearPrices[cr.id]?.[year] ?? null);
 
-  // La columna de diferencia muestra importe y porcentaje, por eso es más ancha.
-  const gridCols = readOnly
-    ? "grid-cols-[1fr_120px_120px_110px_200px]"
-    : "grid-cols-[1fr_120px_120px_110px_200px_48px]";
+  // Ruta, target JTP, costo del año en curso, diferencia, costos de otros años, condición y acción.
+  const gridTemplate = ["minmax(200px,1fr)", "110px", "130px", "100px", ...otherYears.map(() => "130px"), "190px", ...(readOnly ? [] : ["48px"])].join(" ");
+  const sorted = useMemo(
+    () => [...routesToShow].sort((a, b) => a.route.origin.localeCompare(b.route.origin, "es") || a.route.destination.localeCompare(b.route.destination, "es")),
+    [routesToShow]
+  );
+
+  /** Varios costos a la vez (aumento anual o quitar un año). */
+  async function savePrices(prices: { carrierRouteId: string; year: number; target: number | null }[]) {
+    const res = await fetch(`/api/admin/carriers/${carrierId}/routes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prices }),
+    });
+    const d = (await res.json().catch(() => ({}))) as { error?: string };
+    if (!res.ok) throw new Error(d.error ?? "No se pudieron guardar los costos");
+  }
+
+  /** Crea el año siguiente con el % sobre el último año, y lo guarda. */
+  async function applyIncrease() {
+    const p = Number(percent.replace(",", "."));
+    if (!Number.isFinite(p) || p < 0 || p > 100) {
+      toast.error("Escribe un porcentaje entre 0 y 100.");
+      return;
+    }
+    const base = years[years.length - 1];
+    const next = base + 1;
+    const rows = routesToShow.map((cr) => {
+      const b = costOf(cr, base);
+      return { carrierRouteId: cr.id, year: next, target: b != null ? withIncrease(b, p) : null };
+    });
+    if (!(await confirm({ ...SAVE_CHANGES, description: `Se guardan los costos ${next}: los de ${base} más ${p}%. Después puedes ajustar cada uno.` }))) return;
+    try {
+      await savePrices(rows);
+      setYearPrices((prev) => {
+        const out = { ...prev };
+        for (const r of rows) out[r.carrierRouteId] = { ...out[r.carrierRouteId], [next]: r.target };
+        return out;
+      });
+      setExtraYears((prev) => [...prev, next]);
+      setHiddenYears((prev) => prev.filter((y) => y !== next));
+      setIncreaseOpen(false);
+      setPercent("");
+      toast.success(`Costos ${next} guardados.`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudieron guardar los costos");
+    }
+  }
+
+  /** Quita los costos de un año futuro. */
+  async function removeYear(year: number) {
+    if (!(await confirm(removeItem(`los costos de ${year} de todas las rutas`, true)))) return;
+    try {
+      await savePrices(routesToShow.map((cr) => ({ carrierRouteId: cr.id, year, target: null })));
+      setHiddenYears((prev) => [...prev, year]);
+      setExtraYears((prev) => prev.filter((y) => y !== year));
+      toast.success(`Costos ${year} quitados.`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudieron quitar los costos");
+    }
+  }
+
+  /** JTP cambia el costo de otro año (al salir del campo). */
+  async function handleYearCostBlur(carrierRouteId: string, year: number, value: string) {
+    const next = parseMxn(value) ?? null;
+    if ((yearPrices[carrierRouteId]?.[year] ?? null) === next) return;
+    try {
+      const res = await fetch(`/api/admin/carriers/${carrierId}/routes`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ carrierRouteId, carrierTarget: next, year }),
+      });
+      const d = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(d.error ?? "No se pudo guardar el costo");
+      setYearPrices((prev) => ({ ...prev, [carrierRouteId]: { ...prev[carrierRouteId], [year]: next } }));
+      toast.success(`Costo ${year} guardado`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "No se pudo guardar el costo");
+    }
+  }
 
   /**
    * Guarda la condición al salir del campo. Solo se llama al cambiar el texto,
@@ -138,20 +237,68 @@ export function CarrierRoutesManager({ routes, carrierId, onRouteDeleted, readOn
   }
 
   return (
+    <div>
+      {editable && (
+        <div className="flex flex-wrap items-end justify-end gap-3 px-4 pb-3">
+          {increaseOpen ? (
+            <div className="flex w-full flex-col gap-3 rounded-lg border bg-muted/30 p-3 sm:flex-row sm:items-end">
+              <div className="w-full space-y-1.5 sm:w-60">
+                <Label htmlFor="carrier-increase-pct" className="flex items-center gap-1.5">
+                  Aumento para {years[years.length - 1] + 1} (%)
+                  <InfoHint>
+                    Crea los costos {years[years.length - 1] + 1} con los de {years[years.length - 1]} más ese porcentaje y los guarda. Después puedes ajustar cada uno.
+                  </InfoHint>
+                </Label>
+                <Input
+                  id="carrier-increase-pct"
+                  inputMode="decimal"
+                  value={percent}
+                  onChange={(e) => setPercent(e.target.value.replace(/[^0-9.,]/g, ""))}
+                  className="w-full"
+                />
+              </div>
+              <div className="flex gap-2 sm:ml-auto">
+                <Button type="button" variant="ghost" size="sm" onClick={() => setIncreaseOpen(false)}>
+                  Cancelar
+                </Button>
+                <Button type="button" size="sm" onClick={applyIncrease} disabled={!percent.trim()}>
+                  Aplicar
+                </Button>
+              </div>
+            </div>
+          ) : (
+            <Button type="button" variant="outline" size="sm" onClick={() => setIncreaseOpen(true)}>
+              <Percent className="size-4" />
+              Aumento anual
+            </Button>
+          )}
+        </div>
+      )}
     <div className="overflow-x-auto">
       <div className="min-w-180">
-        <div className={`grid ${gridCols} gap-3 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground`}>
+        <div className="grid gap-3 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground" style={{ gridTemplateColumns: gridTemplate }}>
           <span>Ruta</span>
           <span>Target JTP</span>
-          <span>Target carrier</span>
+          <span>Costo {current}</span>
           <span>Dif.</span>
+          {otherYears.map((y) => (
+            <span key={y} className="flex items-center gap-1">
+              Costo {y}
+              {editable && y > current && (
+                <button type="button" className="text-muted-foreground hover:text-destructive" aria-label={`Quitar los costos de ${y}`} onClick={() => removeYear(y)}>
+                  <X className="size-3.5" />
+                </button>
+              )}
+            </span>
+          ))}
           <span>Término y condición</span>
           {!readOnly && <span className="text-center">Acción</span>}
         </div>
-        {routesToShow.map((cr) => (
+        {sorted.map((cr) => (
           <div
             key={cr.id}
-            className={`grid ${gridCols} gap-3 items-center border-b px-4 py-3 last:border-0`}
+            className="grid gap-3 items-center border-b px-4 py-3 last:border-0"
+            style={{ gridTemplateColumns: gridTemplate }}
           >
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">
@@ -208,6 +355,23 @@ export function CarrierRoutesManager({ routes, carrierId, onRouteDeleted, readOn
                 </span>
               );
             })()}
+            {otherYears.map((y) =>
+              editable ? (
+                <Input
+                  key={y}
+                  defaultValue={costOf(cr, y) != null ? formatMxn(costOf(cr, y) as number) : ""}
+                  onChange={(e) => (e.target.value = formatMxnLive(e.target.value))}
+                  onBlur={(e) => handleYearCostBlur(cr.id, y, e.target.value)}
+                  inputMode="decimal"
+                  aria-label={`Costo ${y} en ${cr.route.origin} → ${cr.route.destination}`}
+                  className="h-8 font-mono text-sm"
+                />
+              ) : (
+                <span key={y} className="font-mono text-sm">
+                  {costOf(cr, y) != null ? `$${formatMxn(costOf(cr, y) as number)}` : "—"}
+                </span>
+              )
+            )}
             {/* Condición del tarifario: la captura JTP, no el transportista. */}
             {readOnly ? (
               <span className="truncate text-xs text-muted-foreground">
@@ -262,6 +426,7 @@ export function CarrierRoutesManager({ routes, carrierId, onRouteDeleted, readOn
           </div>
         ))}
       </div>
+    </div>
     </div>
   );
 }

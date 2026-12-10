@@ -20,8 +20,9 @@ export function CarrierRouteAdder({ carrierId }: { carrierId: string }) {
   const router = useRouter();
   const unitTypes = useUnitTypes();
   const [routes, setRoutes] = useState<Route[]>([]);
-  const [routeId, setRouteId] = useState("");
   const [unitType, setUnitType] = useState("");
+  const [origin, setOrigin] = useState("");
+  const [destinationId, setDestinationId] = useState("");
   const [cost, setCost] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -32,22 +33,32 @@ export function CarrierRouteAdder({ carrierId }: { carrierId: string }) {
       .catch(() => setRoutes([]));
   }, []);
 
-  const routeOptions = useMemo(
-    () =>
-      routes
-        .map((r) => ({ value: r.id, label: `${r.origin} → ${r.destination}${r.destinationState ? ` (${r.destinationState})` : ""}` }))
-        .sort((a, b) => a.label.localeCompare(b.label, "es")),
-    [routes]
-  );
-  const route = routes.find((r) => r.id === routeId);
+  /** Tipos de unidad que ofrece una ruta. */
+  const typesOf = (r: Route) => (r.unitTargets?.length ? r.unitTargets.map((u) => u.unitType) : [r.unitType]);
+  const byAlpha = (a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label, "es");
+
+  // Paso a paso: tipo de unidad → origen → destino (cada lista según lo anterior).
   const unitOptions = useMemo(() => {
-    const values = route ? (route.unitTargets?.length ? route.unitTargets.map((u) => u.unitType) : [route.unitType]) : [];
-    return values.map((v) => ({ value: v, label: unitTypes.find((t) => t.value === v)?.label ?? v }));
-  }, [route, unitTypes]);
+    const values = new Set(routes.flatMap(typesOf));
+    return [...values].map((v) => ({ value: v, label: unitTypes.find((t) => t.value === v)?.label ?? v })).sort(byAlpha);
+  }, [routes, unitTypes]);
+  const withUnit = useMemo(() => routes.filter((r) => unitType && typesOf(r).includes(unitType)), [routes, unitType]);
+  const originOptions = useMemo(
+    () => [...new Set(withUnit.map((r) => r.origin))].map((o) => ({ value: o, label: o })).sort(byAlpha),
+    [withUnit]
+  );
+  const destinationOptions = useMemo(
+    () =>
+      withUnit
+        .filter((r) => r.origin === origin)
+        .map((r) => ({ value: r.id, label: `${r.destination}${r.destinationState ? ` (${r.destinationState})` : ""}` }))
+        .sort(byAlpha),
+    [withUnit, origin]
+  );
 
   async function add() {
-    if (!routeId || !unitType) {
-      toast.error("Elige la ruta y el tipo de unidad.");
+    if (!unitType || !destinationId) {
+      toast.error("Elige el tipo de unidad, el origen y el destino.");
       return;
     }
     setSaving(true);
@@ -55,13 +66,13 @@ export function CarrierRouteAdder({ carrierId }: { carrierId: string }) {
       const res = await fetch(`/api/admin/carriers/${carrierId}/routes`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ routeId, unitType, carrierTarget: parseMxn(cost) ?? null }),
+        body: JSON.stringify({ routeId: destinationId, unitType, carrierTarget: parseMxn(cost) ?? null }),
       });
       const d = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(d.error ?? "No se pudo agregar.");
       toast.success("Ruta agregada al proveedor.");
-      setRouteId("");
-      setUnitType("");
+      // Se queda el tipo de unidad y el origen: lo común es agregar varios destinos seguidos.
+      setDestinationId("");
       setCost("");
       router.refresh();
     } catch (e) {
@@ -74,36 +85,42 @@ export function CarrierRouteAdder({ carrierId }: { carrierId: string }) {
   return (
     <div className="space-y-3 rounded-lg border p-3">
       <p className="text-sm font-semibold">Agregar ruta al proveedor</p>
-      <div className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_160px_auto] lg:items-end">
         <div className="space-y-1.5">
-          <Label>Ruta</Label>
+          <Label>Tipo de unidad</Label>
           <AppSelect
-            value={routeId}
+            value={unitType}
             onValueChange={(v) => {
-              setRouteId(v);
-              const r = routes.find((x) => x.id === v);
-              const types = r ? (r.unitTargets?.length ? r.unitTargets.map((u) => u.unitType) : [r.unitType]) : [];
-              setUnitType(types.length === 1 ? types[0] : "");
+              setUnitType(v);
+              setOrigin("");
+              setDestinationId("");
             }}
-            options={routeOptions}
+            options={unitOptions}
             className="w-full"
           />
         </div>
         <div className="space-y-1.5">
-          <Label>Tipo de unidad</Label>
-          <AppSelect value={unitType} onValueChange={setUnitType} options={unitOptions} disabled={!route} className="w-full" />
+          <Label>Origen</Label>
+          <AppSelect
+            value={origin}
+            onValueChange={(v) => {
+              setOrigin(v);
+              setDestinationId("");
+            }}
+            options={originOptions}
+            disabled={!unitType}
+            className="w-full"
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label>Destino</Label>
+          <AppSelect value={destinationId} onValueChange={setDestinationId} options={destinationOptions} disabled={!origin} className="w-full" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="cr-cost">Costo ($)</Label>
-          <Input
-            id="cr-cost"
-            inputMode="decimal"
-            value={cost}
-            onChange={(e) => setCost(formatMxnLive(e.target.value))}
-            className="w-full"
-          />
+          <Input id="cr-cost" inputMode="decimal" value={cost} onChange={(e) => setCost(formatMxnLive(e.target.value))} className="w-full" />
         </div>
-        <Button onClick={add} disabled={saving || !routeId || !unitType}>
+        <Button onClick={add} disabled={saving || !destinationId}>
           {saving ? <Loader2 className="size-4 animate-spin" /> : <Plus className="size-4" />}
           Agregar
         </Button>

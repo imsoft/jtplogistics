@@ -43,6 +43,8 @@ type CarrierRouteListItem = {
   terms: string | null;
   editUnlockRequested: boolean;
   editUnlockApproved: boolean;
+  /** Costo de cada año (el del año en curso es carrierTarget). */
+  prices: { year: number; target: number }[];
   route: {
     origin: string;
     destination: string;
@@ -82,7 +84,7 @@ export default async function UserProfilePage({
         include: { contacts: { orderBy: { createdAt: "asc" } } },
       },
       carrierRoutes: {
-        include: { route: true },
+        include: { route: true, prices: { select: { year: true, target: true }, orderBy: { year: "asc" } } },
         orderBy: { createdAt: "asc" },
       },
     },
@@ -318,7 +320,7 @@ export default async function UserProfilePage({
           <CardContent className="px-0 pb-0">
             {/* La llave cambia al agregar o cambiar rutas: así la tabla toma los datos nuevos. */}
             <CarrierRoutesManager
-              key={carrierRoutes.map((r) => `${r.id}:${r.carrierTarget ?? ""}`).join("|")}
+              key={carrierRoutes.map((r) => `${r.id}:${r.carrierTarget ?? ""}:${(r.prices ?? []).map((p) => `${p.year}=${p.target}`).join(",")}`).join("|")}
               routes={carrierRoutes}
               carrierId={user.id}
             />

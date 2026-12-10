@@ -5,6 +5,7 @@ import { startOfUtcDay } from "@/lib/mural-celebrations";
 import { sendCelebrationGreetings } from "@/lib/celebration-notify";
 import { broadcastMural } from "@/lib/mural-notify";
 import { parseMuralDate } from "@/lib/mural";
+import { syncCurrentYearTargets } from "@/lib/route-year-prices-server";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,14 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const denied = cronUnauthorized(request);
   if (denied) return denied;
+
+  // De paso (es el cron que corre todos los días): el 1 de enero las tarifas
+  // de clientes y los costos de proveedores del año nuevo quedan vigentes.
+  try {
+    await syncCurrentYearTargets();
+  } catch (e) {
+    console.error("[cron] tarifas del año", e);
+  }
 
   try {
     const { searchParams } = new URL(request.url);

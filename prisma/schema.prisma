@@ -386,9 +386,25 @@ model CarrierRoute {
   updatedAt     DateTime @updatedAt @map("updated_at")
   carrier       User     @relation(fields: [carrierId], references: [id], onDelete: Cascade)
   route         Route    @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  /// Costo de cada año (2026, 2027…). El del año en curso es `carrierTarget`.
+  prices        CarrierRoutePrice[]
 
   @@unique([carrierId, routeId, unitType])
   @@map("carrier_routes")
+}
+
+/// Costo de una ruta del proveedor en un año. El año siguiente se arma con un
+/// aumento en % sobre el anterior (perfil del proveedor → Aumento anual).
+model CarrierRoutePrice {
+  id             String       @id @default(cuid()) @map("id")
+  carrierRouteId String       @map("carrier_route_id")
+  carrierRoute   CarrierRoute @relation(fields: [carrierRouteId], references: [id], onDelete: Cascade)
+  year           Int          @map("year")
+  target         Float        @map("target")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  @@unique([carrierRouteId, year])
+  @@map("carrier_route_prices")
 }
 
 enum ContactType {

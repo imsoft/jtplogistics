@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { mirrorCarrierCurrentYear } from "@/lib/route-year-prices-server";
 import { readCarrierRates } from "@/lib/carrier-rates";
 import { prisma } from "@/lib/db";
 import { requireCarrierAccount } from "@/lib/carrier-account";
@@ -251,6 +252,9 @@ export async function PUT(request: NextRequest) {
     // Guardar sin cambios no avisa a pricing ni cierra la edición.
     if (ops.length === 0) return Response.json({ ok: true, unchanged: true });
     await prisma.$transaction(ops);
+    // Su costo vigente también es el del año en curso en el histórico por año.
+    const saved = await prisma.carrierRoute.findMany({ where: { carrierId, unitType: pageUnitType }, select: { id: true, carrierTarget: true } });
+    await mirrorCarrierCurrentYear(saved.map((r) => ({ carrierRouteId: r.id, target: r.carrierTarget })));
 
     // Notificación a pricing
     // A pricing le interesa lo que cambió, no toda la página.
