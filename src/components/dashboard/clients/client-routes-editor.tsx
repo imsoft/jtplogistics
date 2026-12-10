@@ -217,7 +217,7 @@ export function ClientRoutesEditorCard({ editor }: { editor: Editor }) {
     >
       {increaseOpen && (
         <div className="mx-4 mt-4 flex flex-col gap-3 rounded-lg border bg-muted/30 p-3 sm:flex-row sm:items-end">
-          <div className="space-y-1.5">
+          <div className="w-full space-y-1.5 sm:w-60">
             <Label htmlFor="increase-pct" className="flex items-center gap-1.5">
               Aumento para {lastYear + 1} (%)
               <InfoHint>
@@ -229,7 +229,7 @@ export function ClientRoutesEditorCard({ editor }: { editor: Editor }) {
               inputMode="decimal"
               value={percent}
               onChange={(e) => setPercent(e.target.value.replace(/[^0-9.,]/g, ""))}
-              className="w-32"
+              className="w-full"
             />
           </div>
           <div className="flex gap-2 sm:ml-auto">
