@@ -2,22 +2,15 @@
  * Cuándo un embarque queda de solo lectura. Puro, para probarlo y para que
  * pantalla y servidor apliquen exactamente la misma regla.
  *
- * - Cerrado: siempre fue así.
- * - Sin incidencias: lo pidió el cliente. Si ya quedó asentado que no hubo
- *   incidencia, la ficha se consulta como un perfil, no se edita.
- *
- * En los dos casos dirección puede desbloquear confirmando su correo.
+ * Solo cerrado (decisión del cliente): pendiente, en ruta o marcado "sin
+ * incidencias" se edita normal, sin pedir autorización. Para editar uno
+ * cerrado, dirección lo desbloquea confirmando su correo.
  */
 
-import { incidentAllowsIncidentType } from "@/lib/incident-yes-no";
-
-export type ShipmentLockReason = "closed" | "no_incident" | null;
+export type ShipmentLockReason = "closed" | null;
 
 export function shipmentLockReason(s: { status?: string | null; incident?: string | null }): ShipmentLockReason {
-  if (s.status === "returned") return "closed";
-  const incident = (s.incident ?? "").trim();
-  if (incident && !incidentAllowsIncidentType(incident)) return "no_incident";
-  return null;
+  return s.status === "returned" ? "closed" : null;
 }
 
 export const LOCK_TEXT: Record<Exclude<ShipmentLockReason, null>, { title: string; body: string; button: string }> = {
@@ -26,27 +19,22 @@ export const LOCK_TEXT: Record<Exclude<ShipmentLockReason, null>, { title: strin
     body: "Este embarque está cerrado. Escribe tu correo electrónico para verificar que quieres editarlo.",
     button: "Reabrir para editar",
   },
-  no_incident: {
-    title: "Embarque sin incidencias",
-    body: "Este embarque quedó registrado sin incidencias y se consulta como un perfil: no se edita. Si de verdad hay que corregirlo, escribe tu correo electrónico para desbloquearlo.",
-    button: "Desbloquear para editar",
-  },
 };
 
 /**
- * Si un cambio que solo toca el estado se permite con este bloqueo. Sin
- * incidencias el embarque sigue su curso (en tránsito, entregado, cerrado):
- * el estado se cambia aunque lo demás quede de solo lectura. Cerrado, no.
+ * Si un cambio que solo toca el estado se permite con este bloqueo. Cerrado,
+ * no: hay que desbloquearlo primero. (Antes "sin incidencias" también
+ * bloqueaba y dejaba cambiar solo el estado; ya no se bloquea.)
  */
 export function statusChangeAllowed(lock: ShipmentLockReason, body: Record<string, unknown>): boolean {
-  const keys = Object.keys(body).filter((k) => k !== "_confirmedEmail");
-  return lock === "no_incident" && keys.length === 1 && keys[0] === "status";
+  void body;
+  return lock === null;
 }
 
 /**
  * Por qué no se puede eliminar un embarque (null = sí se puede). Abierto lo
- * elimina quien tenga permiso; cerrado o sin incidencias, solo dirección y
- * confirmando su correo, igual que para desbloquearlo.
+ * elimina quien tenga permiso; cerrado, solo dirección y confirmando su
+ * correo, igual que para desbloquearlo.
  */
 export function shipmentDeleteBlock(
   s: { status?: string | null; incident?: string | null },

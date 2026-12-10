@@ -5,10 +5,10 @@ describe("shipmentLockReason", () => {
   it("cerrado manda", () => {
     expect(shipmentLockReason({ status: "returned", incident: "si" })).toBe("closed");
   });
-  // Lo pidió el cliente: sin incidencias, la ficha es de solo lectura.
-  it("sin incidencias queda de solo lectura", () => {
-    expect(shipmentLockReason({ status: "delivered", incident: "no" })).toBe("no_incident");
-    expect(shipmentLockReason({ status: "pending", incident: "NO" })).toBe("no_incident");
+  // Lo pidió el cliente: solo cerrado pide autorización; sin incidencias se edita normal.
+  it("sin incidencias ya no se bloquea", () => {
+    expect(shipmentLockReason({ status: "delivered", incident: "no" })).toBeNull();
+    expect(shipmentLockReason({ status: "pending", incident: "NO" })).toBeNull();
   });
   it("con incidencia o sin capturar sigue editable", () => {
     expect(shipmentLockReason({ status: "delivered", incident: "si" })).toBeNull();
@@ -32,10 +32,8 @@ describe("shipmentDeleteBlock", () => {
 });
 
 describe("cambiar solo el estado", () => {
-  it("sin incidencias sí; cerrado o con más campos, no", async () => {
+  it("cerrado no deja cambiar ni el estado sin desbloquear", async () => {
     const { statusChangeAllowed } = await import("./shipment-lock");
-    expect(statusChangeAllowed("no_incident", { status: "in_transit" })).toBe(true);
-    expect(statusChangeAllowed("no_incident", { status: "in_transit", eco: "1" })).toBe(false);
     expect(statusChangeAllowed("closed", { status: "pending" })).toBe(false);
   });
 });

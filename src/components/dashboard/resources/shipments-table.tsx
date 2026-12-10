@@ -516,7 +516,7 @@ export function ShipmentsTable({
       header: () => <span className="sr-only">Acciones</span>,
       cell: ({ row }) => {
         const shipment = row.original;
-        // Cerrado o sin incidencias: solo dirección lo elimina.
+        // Cerrado: solo dirección lo elimina.
         const showDelete = canDelete && (isAdmin || !shipmentLockReason(shipment));
         const busy = generating === shipment.id;
         return (

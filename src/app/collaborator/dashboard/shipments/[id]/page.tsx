@@ -117,7 +117,8 @@ export default function CollaboratorShipmentProfilePage() {
             <InfoRow label="Producto" value={shipment.product} />
             <InfoRow label="Recolección" value={fmtDate(shipment.pickupDate)} />
             <InfoRow label="Entrega" value={fmtDate(shipment.deliveryDate)} />
-            <InfoRow label="Proveedor (transportista)" value={shipment.legalName} />
+            {/* El proveedor ya sale en "Unidad y contacto": aquí va la referencia del cliente. */}
+            <InfoRow label="Referencia" value={shipment.reference} />
           </CardContent>
         </Card>
 
