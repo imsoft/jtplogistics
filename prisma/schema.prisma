@@ -325,6 +325,9 @@ model IncidentTypeDef {
   value     String   @unique @map("value")
   /// Color de la insignia (clave de INCIDENT_COLORS); vacío = gris.
   color     String?  @map("color")
+  /// "operativa" (embarques; cuenta en la calificación del transportista) o
+  /// "financiera" (la registra Finanzas; no afecta la calificación).
+  scope     String   @default("operativa") @map("scope")
   sortOrder Int      @default(0) @map("sort_order")
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -914,6 +917,10 @@ model Shipment {
   comments       String?        @map("comments")
   incident       String?        @map("incident")
   incidentType   String?        @map("incident_type")
+  /// Incidencia financiera (la registra Finanzas): "si", "no" o vacío.
+  financeIncident      String?  @map("finance_incident")
+  /// Tipos de incidencia financiera (valores del catálogo con scope "financiera").
+  financeIncidentTypes String[] @default([]) @map("finance_incident_types")
   /// Tarifa de venta (precio al cliente) y de compra (precio del transportista),
   /// en pesos. Solo las capturan dirección y quien ve Finanzas; al cerrar el
   /// embarque pasan al registro de finanzas.

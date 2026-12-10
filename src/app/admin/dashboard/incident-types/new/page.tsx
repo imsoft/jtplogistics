@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState } from "react";
+import { AppSelect } from "@/components/ui/app-select";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -12,8 +13,20 @@ import { ArrowLeft, Plus } from "lucide-react";
 import { toast } from "sonner";
 
 export default function NewIncidentTypePage() {
+  // useSearchParams pide un Suspense alrededor.
+  return (
+    <Suspense>
+      <NewIncidentTypeForm />
+    </Suspense>
+  );
+}
+
+function NewIncidentTypeForm() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [name, setName] = useState("");
+  // Viene en la liga desde el catálogo que estaba abierto.
+  const [scope, setScope] = useState(searchParams.get("scope") === "financiera" ? "financiera" : "operativa");
   const [isCreating, setIsCreating] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -23,14 +36,14 @@ export default function NewIncidentTypePage() {
       const res = await fetch("/api/admin/incident-types", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({ name, scope }),
       });
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
         throw new Error(err.error ?? "Error al crear.");
       }
       toast.success("Tipo de incidencia creado.");
-      router.push("/admin/dashboard/incident-types");
+      router.push(`/admin/dashboard/incident-types?scope=${scope}`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Error al crear.");
     } finally {
@@ -73,6 +86,19 @@ export default function NewIncidentTypePage() {
                 disabled={isCreating}
                 autoFocus
               />
+            </div>
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Catálogo</p>
+              <AppSelect
+                value={scope}
+                onValueChange={setScope}
+                options={[
+                  { value: "operativa", label: "Operativa (embarques)" },
+                  { value: "financiera", label: "Financiera (Finanzas)" },
+                ]}
+                className="w-full sm:w-72"
+              />
+              <p className="text-muted-foreground text-xs">Las operativas cuentan en la calificación del transportista; las financieras no.</p>
             </div>
             <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
               <Button variant="outline" asChild disabled={isCreating} className="w-full sm:w-auto">

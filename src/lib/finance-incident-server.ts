@@ -1,39 +1,44 @@
 /**
- * Finanzas también registra incidencias (decisión del cliente): Sí/No y el
- * tipo, en el mismo embarque, aunque ya esté cerrado. Lo usan el PATCH de
- * finanzas de admin y el de colaborador (con permiso de editar Finanzas).
+ * Incidencia financiera del embarque (decisión del cliente): Sí/No y uno o
+ * varios tipos del catálogo financiero. Va aparte de la incidencia operativa,
+ * así que no afecta la calificación del transportista. Se puede registrar
+ * aunque el embarque ya esté cerrado. Lo usan el PATCH de finanzas de admin y
+ * el de colaborador (con permiso de editar Finanzas).
  */
 import { prisma } from "@/lib/db";
 import { logAudit } from "@/lib/audit-log";
-import { formatIncidentYesNo, incidentAllowsIncidentType } from "@/lib/incident-yes-no";
+import { formatIncidentYesNo } from "@/lib/incident-yes-no";
 
 export function isIncidentBody(body: unknown): boolean {
-  return !!body && typeof body === "object" && "incident" in body;
+  return !!body && typeof body === "object" && "financeIncident" in body;
 }
 
 export async function setFinanceIncident(id: string, body: unknown, user: { id: string; name: string }): Promise<Response> {
-  const b = body as { incident?: unknown; incidentType?: unknown };
-  const incident = typeof b.incident === "string" ? b.incident.trim().toLowerCase() : "";
+  const b = body as { financeIncident?: unknown; financeIncidentTypes?: unknown };
+  const incident = typeof b.financeIncident === "string" ? b.financeIncident.trim().toLowerCase() : "";
   if (incident !== "si" && incident !== "no" && incident !== "") return Response.json({ error: "Incidencia no válida." }, { status: 400 });
-  let incidentType = typeof b.incidentType === "string" ? b.incidentType.trim() || null : null;
-  if (!incidentAllowsIncidentType(incident)) incidentType = null;
-  if (incidentType && !(await prisma.incidentTypeDef.findUnique({ where: { value: incidentType }, select: { id: true } }))) {
-    return Response.json({ error: "Tipo de incidencia no válido." }, { status: 400 });
+  if (b.financeIncidentTypes !== undefined && !Array.isArray(b.financeIncidentTypes)) {
+    return Response.json({ error: "Tipos de incidencia no válidos." }, { status: 400 });
+  }
+  let types = [...new Set(((b.financeIncidentTypes as unknown[] | undefined) ?? []).filter((t): t is string => typeof t === "string" && t.trim() !== "").map((t) => t.trim()))];
+  if (incident !== "si") types = [];
+  if (types.length > 0) {
+    const known = await prisma.incidentTypeDef.findMany({ where: { scope: "financiera", value: { in: types } }, select: { value: true, sortOrder: true }, orderBy: { sortOrder: "asc" } });
+    if (known.length !== types.length) return Response.json({ error: "Tipo de incidencia no válido." }, { status: 400 });
+    types = known.map((t) => t.value);
   }
 
   const shipment = await prisma.shipment.findUnique({
     where: { id },
-    select: { eco: true, origin: true, destination: true, incident: true, incidentType: true },
+    select: { eco: true, origin: true, destination: true, financeIncident: true, financeIncidentTypes: true },
   });
   if (!shipment) return Response.json({ error: "No encontrado" }, { status: 404 });
 
   const updated = await prisma.shipment.update({
     where: { id },
-    data: { incident: incident || null, incidentType },
-    select: { incident: true, incidentType: true },
+    data: { financeIncident: incident || null, financeIncidentTypes: types },
+    select: { financeIncident: true, financeIncidentTypes: true },
   });
-  // El registro de finanzas guarda una copia: se mantiene al día.
-  await prisma.finance.updateMany({ where: { shipmentId: id }, data: { incident: updated.incident, incidentType: updated.incidentType } });
 
   void logAudit({
     resource: "shipment",
@@ -43,8 +48,8 @@ export async function setFinanceIncident(id: string, body: unknown, user: { id: 
     userId: user.id,
     userName: user.name,
     changes: [
-      { field: "incident", label: "Incidencia (Finanzas)", from: formatIncidentYesNo(shipment.incident) || null, to: formatIncidentYesNo(updated.incident) || null },
-      { field: "incidentType", label: "Tipo de incidencia (Finanzas)", from: shipment.incidentType, to: updated.incidentType },
+      { field: "financeIncident", label: "Incidencia financiera", from: formatIncidentYesNo(shipment.financeIncident) || null, to: formatIncidentYesNo(updated.financeIncident) || null },
+      { field: "financeIncidentTypes", label: "Tipos de incidencia financiera", from: shipment.financeIncidentTypes.join(", ") || null, to: updated.financeIncidentTypes.join(", ") || null },
     ],
   });
   return Response.json(updated);

@@ -62,7 +62,7 @@ export async function DELETE(
     const val = existing?.value ?? "";
 
     const inShipments = await prisma.shipment.findFirst({
-      where: { incidentType: val },
+      where: { OR: [{ incidentType: val }, { financeIncidentTypes: { has: val } }] },
     });
     if (inShipments) {
       return Response.json(

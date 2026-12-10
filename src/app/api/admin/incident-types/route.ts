@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth-server";
 import { logAudit } from "@/lib/audit-log";
-import { incidentTypeDefOrderBy } from "@/lib/prisma/incident-type-order";
+import { incidentScope, incidentTypeDefOrderBy } from "@/lib/prisma/incident-type-order";
 
 function toJson(t: { id: string; name: string; value: string; sortOrder: number; createdAt: Date; color?: string | null }) {
   return {
@@ -15,10 +15,13 @@ function toJson(t: { id: string; name: string; value: string; sortOrder: number;
   };
 }
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
     await requireAdmin();
-    const types = await prisma.incidentTypeDef.findMany({ orderBy: incidentTypeDefOrderBy });
+    const types = await prisma.incidentTypeDef.findMany({
+      where: { scope: incidentScope(request.nextUrl.searchParams.get("scope")) },
+      orderBy: incidentTypeDefOrderBy,
+    });
     return Response.json(types.map(toJson));
   } catch (e) {
     if (e instanceof Response) return e;
@@ -45,6 +48,7 @@ export async function POST(request: NextRequest) {
     const session = await requireAdmin();
     const body = await request.json();
     const name = String(body.name ?? "").trim();
+    const scope = incidentScope(body.scope);
 
     if (!name) {
       return Response.json({ error: "El nombre es requerido" }, { status: 400 });
@@ -66,10 +70,10 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: `El valor "${value}" ya existe.` }, { status: 409 });
     }
 
-    const agg = await prisma.incidentTypeDef.aggregate({ _max: { sortOrder: true } });
+    const agg = await prisma.incidentTypeDef.aggregate({ where: { scope }, _max: { sortOrder: true } });
     const nextOrder = (agg._max.sortOrder ?? -1) + 1;
     const created = await prisma.incidentTypeDef.create({
-      data: { name, value, sortOrder: nextOrder },
+      data: { name, value, scope, sortOrder: nextOrder },
     });
 
     void logAudit({

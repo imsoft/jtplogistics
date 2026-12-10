@@ -5,7 +5,7 @@ import { removeItem, useConfirm } from "@/components/ui/confirm-provider";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CheckCircle2, ChevronLeft, Circle, FileText, Loader2, Receipt } from "lucide-react";
+import { Check, CheckCircle2, ChevronLeft, Circle, FileText, Loader2, Receipt } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -13,7 +13,8 @@ import { InfoRow } from "@/components/dashboard/users/info-row";
 import { ResourceDetailSkeleton } from "@/components/ui/skeletons";
 import { useIncidentTypes } from "@/hooks/use-incident-types";
 import { useUnitTypes } from "@/hooks/use-unit-types";
-import { INCIDENT_YES_NO_OPTIONS, formatIncidentYesNo, incidentAllowsIncidentType } from "@/lib/incident-yes-no";
+import { INCIDENT_YES_NO_OPTIONS, formatIncidentYesNo } from "@/lib/incident-yes-no";
+import { incidentBadgeClass } from "@/lib/constants/incident-colors";
 import { AppSelect } from "@/components/ui/app-select";
 import { IncidentTypeBadge } from "@/components/dashboard/resources/incident-type-badge";
 import { formatMxn, formatPhone } from "@/lib/utils";
@@ -57,6 +58,7 @@ export function FinanceDetailView({ panel, canMarkEvidence }: { panel: "admin" |
   const [busy, setBusy] = useState(false);
   const confirm = useConfirm();
   const incidentTypes = useIncidentTypes();
+  const financeTypes = useIncidentTypes("financiera");
   const unitTypes = useUnitTypes();
 
   useEffect(() => {
@@ -69,19 +71,19 @@ export function FinanceDetailView({ panel, canMarkEvidence }: { panel: "admin" |
 
   const unitLabel = row?.unit?.trim() ? unitTypes.find((t) => t.value === row.unit)?.label ?? row.unit : null;
 
-  /** Finanzas registra la incidencia del embarque (Sí/No y el tipo). */
-  async function saveIncident(incident: string, incidentType: string | null) {
+  /** Finanzas registra su propia incidencia (Sí/No y uno o varios tipos financieros). */
+  async function saveIncident(financeIncident: string, financeIncidentTypes: string[]) {
     if (!row) return;
     setBusy(true);
     try {
       const res = await fetch(`${api}/${row.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ incident, incidentType: incidentAllowsIncidentType(incident) ? incidentType : null }),
+        body: JSON.stringify({ financeIncident, financeIncidentTypes: financeIncident === "si" ? financeIncidentTypes : [] }),
       });
-      const d = (await res.json().catch(() => ({}))) as { error?: string; incident?: string | null; incidentType?: string | null };
+      const d = (await res.json().catch(() => ({}))) as { error?: string; financeIncident?: string | null; financeIncidentTypes?: string[] };
       if (!res.ok) throw new Error(d.error ?? "No se pudo guardar.");
-      setRow({ ...row, incident: d.incident ?? null, incidentType: d.incidentType ?? null });
+      setRow({ ...row, financeIncident: d.financeIncident ?? null, financeIncidentTypes: d.financeIncidentTypes ?? [] });
       toast.success("Incidencia guardada.");
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo guardar.");
@@ -173,42 +175,6 @@ export function FinanceDetailView({ panel, canMarkEvidence }: { panel: "admin" |
           <div>
             <InfoRow label="Recolección" value={fmtDate(row.pickupDate)} />
             <InfoRow label="Entrega" value={fmtDate(row.deliveryDate)} />
-            {canMarkEvidence ? (
-              <>
-                <InfoRow
-                  label="Incidencia"
-                  value={
-                    <AppSelect
-                      value={(row.incident ?? "").toLowerCase() === "sí" ? "si" : (row.incident ?? "").toLowerCase()}
-                      onValueChange={(v) => saveIncident(v, v === "si" ? row.incidentType : null)}
-                      options={INCIDENT_YES_NO_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
-                      disabled={busy}
-                      className="w-32"
-                    />
-                  }
-                />
-                {incidentAllowsIncidentType(row.incident ?? "") && (
-                  <InfoRow
-                    label="Tipo de incidencia"
-                    value={
-                      <AppSelect
-                        value={row.incidentType ?? ""}
-                        onValueChange={(v) => saveIncident(row.incident ?? "si", v || null)}
-                        options={incidentTypes.map((t) => ({ value: t.value, label: t.label }))}
-                        disabled={busy}
-                        className="w-full max-w-xs"
-                      />
-                    }
-                  />
-                )}
-              </>
-            ) : (
-              <>
-                <InfoRow label="Incidencia" value={row.incident ? formatIncidentYesNo(row.incident) : null} />
-                <InfoRow label="Tipo de incidencia" value={row.incidentType ? <IncidentTypeBadge value={row.incidentType} types={incidentTypes} /> : null} />
-              </>
-            )}
-            <InfoRow label="Comentarios" value={row.comments} />
           </div>
         </CardContent>
       </Card>
@@ -243,6 +209,85 @@ export function FinanceDetailView({ panel, canMarkEvidence }: { panel: "admin" |
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-muted-foreground text-sm font-semibold uppercase tracking-wider">Incidencias y comentarios</CardTitle>
+        </CardHeader>
+        <CardContent className="grid gap-x-8 gap-y-4 px-4 pb-4 lg:grid-cols-2">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wide">Incidencia financiera</p>
+            <p className="text-muted-foreground mb-2 text-xs">La registra Finanzas. No cuenta en la calificación del transportista.</p>
+            {canMarkEvidence ? (
+              <>
+                <InfoRow
+                  label="Incidencia"
+                  value={
+                    <AppSelect
+                      value={row.financeIncident ?? ""}
+                      onValueChange={(v) => saveIncident(v, row.financeIncidentTypes ?? [])}
+                      options={INCIDENT_YES_NO_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+                      disabled={busy}
+                      className="w-32"
+                    />
+                  }
+                />
+                {row.financeIncident === "si" && (
+                  <div className="py-2">
+                    <p className="text-muted-foreground mb-2 text-xs">Tipos de incidencia (puedes marcar varios):</p>
+                    <div className="flex flex-wrap gap-2">
+                      {financeTypes.map((t) => {
+                        const on = (row.financeIncidentTypes ?? []).includes(t.value);
+                        return (
+                          <button
+                            key={t.value}
+                            type="button"
+                            aria-pressed={on}
+                            disabled={busy}
+                            onClick={() => {
+                              const cur = row.financeIncidentTypes ?? [];
+                              saveIncident("si", on ? cur.filter((v) => v !== t.value) : [...cur, t.value]);
+                            }}
+                            className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-60 ${
+                              on ? `border-transparent ${incidentBadgeClass(t.color)}` : "text-muted-foreground hover:bg-muted"
+                            }`}
+                          >
+                            {on && <Check className="size-3.5" aria-hidden />}
+                            {t.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : (
+              <>
+                <InfoRow label="Incidencia" value={row.financeIncident ? formatIncidentYesNo(row.financeIncident) : null} />
+                <InfoRow
+                  label="Tipos de incidencia"
+                  value={
+                    row.financeIncidentTypes?.length ? (
+                      <span className="flex flex-wrap justify-end gap-1">
+                        {row.financeIncidentTypes.map((v) => (
+                          <IncidentTypeBadge key={v} value={v} types={financeTypes} />
+                        ))}
+                      </span>
+                    ) : null
+                  }
+                />
+              </>
+            )}
+          </div>
+          <div>
+            <p className="text-xs font-bold uppercase tracking-wide">Incidencia operativa</p>
+            <p className="text-muted-foreground mb-2 text-xs">Se captura en Embarques y cuenta en la calificación del transportista.</p>
+            <InfoRow label="Incidencia" value={row.incident ? formatIncidentYesNo(row.incident) : null} />
+            <InfoRow label="Tipo de incidencia" value={row.incidentType ? <IncidentTypeBadge value={row.incidentType} types={incidentTypes} /> : null} />
+            <InfoRow label="Comentarios" value={row.comments} />
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

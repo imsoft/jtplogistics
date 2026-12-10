@@ -118,7 +118,7 @@ export async function GET(request: Request) {
       // Tipos de incidencia y de unidad se guardan por clave: también se busca
       // por el nombre que ve la gente ("Retraso en carga", "Tortón").
       const [incidentTypes, unitTypes] = await Promise.all([
-        prisma.incidentTypeDef.findMany({ where: { name: { contains: q, mode: "insensitive" } }, select: { value: true } }),
+        prisma.incidentTypeDef.findMany({ where: { scope: "operativa", name: { contains: q, mode: "insensitive" } }, select: { value: true } }),
         prisma.unitTypeDef.findMany({ where: { name: { contains: q, mode: "insensitive" } }, select: { value: true } }),
       ]);
       where.OR = [

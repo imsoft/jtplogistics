@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { Suspense, useState, useEffect, useCallback } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   DndContext,
@@ -35,8 +36,20 @@ import { SortableUnitTypeRow } from "@/components/dashboard/unit-types/sortable-
 import { CardListSkeleton } from "@/components/ui/skeletons";
 
 export default function IncidentTypesPage() {
+  // useSearchParams (?scope=financiera al volver de crear uno) pide un Suspense.
+  return (
+    <Suspense>
+      <IncidentTypesView />
+    </Suspense>
+  );
+}
+
+function IncidentTypesView() {
+  const searchParams = useSearchParams();
   const [incidentTypes, setIncidentTypes] = useState<IncidentTypeDef[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  // Dos catálogos: operativo (embarques) y financiero (Finanzas).
+  const [scope, setScope] = useState<"operativa" | "financiera">(searchParams.get("scope") === "financiera" ? "financiera" : "operativa");
 
   const [editId, setEditId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
@@ -65,11 +78,11 @@ export default function IncidentTypesPage() {
 
   const load = useCallback(
     () =>
-      fetch("/api/admin/incident-types").then(async (res) => {
+      fetch(`/api/admin/incident-types?scope=${scope}`).then(async (res) => {
         if (res.ok) setIncidentTypes(await res.json());
         setIsLoaded(true);
       }),
-    []
+    [scope]
   );
 
   useEffect(() => {
@@ -103,13 +116,13 @@ export default function IncidentTypesPage() {
     const res = await fetch("/api/admin/incident-types/reorder", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ orderedIds }),
+      body: JSON.stringify({ orderedIds, scope }),
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.error ?? "Error al guardar el orden.");
     }
-  }, []);
+  }, [scope]);
 
   function handleDragEnd(event: DragEndEvent) {
     const { active, over } = event;
@@ -150,17 +163,41 @@ export default function IncidentTypesPage() {
         <div>
           <h1 className="page-heading">Tipos de incidencia</h1>
           <p className="mt-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-sm">
-            Gestiona los tipos de incidencia disponibles al registrar embarques y finanzas.
+            Operativas: se capturan en embarques y cuentan en la calificación. Financieras: las registra Finanzas.
           </p>
         </div>
         <Button asChild className="w-full shrink-0 sm:w-fit" size="sm">
-          <Link href="/admin/dashboard/incident-types/new">
+          <Link href={`/admin/dashboard/incident-types/new?scope=${scope}`}>
             <Plus className="size-4" />
             Nuevo tipo
           </Link>
         </Button>
       </div>
       <Separator />
+      <div className="inline-flex w-fit rounded-lg border p-1" role="tablist" aria-label="Catálogo">
+        {(
+          [
+            ["operativa", "Operativas"],
+            ["financiera", "Financieras"],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={scope === key}
+            onClick={() => {
+              if (scope === key) return;
+              setScope(key);
+              setIsLoaded(false);
+              setEditId(null);
+            }}
+            className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${scope === key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <Card>
         <CardHeader className="space-y-1">
           <CardTitle className="text-base sm:text-lg">Tipos registrados</CardTitle>
@@ -268,7 +305,7 @@ export default function IncidentTypesPage() {
             <AlertDialogTitle>¿Eliminar tipo de incidencia?</AlertDialogTitle>
             <AlertDialogDescription>
               Se eliminará <strong>{deleteTarget?.name}</strong> ({deleteTarget?.value}). Solo se puede eliminar si
-              ningún embarque ni registro de finanzas lo usa.
+              ningún embarque lo usa.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

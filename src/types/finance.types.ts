@@ -57,6 +57,9 @@ export interface FinanceRowExtras {
   baseSale: number | null;
   baseCost: number | null;
   extraCosts: { concept: string; sale: number | null; cost: number | null }[];
+  /** Incidencia financiera (aparte de la operativa): "si", "no" o null, y sus tipos. */
+  financeIncident: string | null;
+  financeIncidentTypes: string[];
   originAddress: string | null;
   destinationAddress: string | null;
   /** "YYYY-MM-DD" o null. */

@@ -2,9 +2,10 @@ import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth-server";
 import { logAudit } from "@/lib/audit-log";
+import { incidentScope } from "@/lib/prisma/incident-type-order";
 
 /**
- * POST { orderedIds: string[] } — mismo conjunto que en BD, nuevo orden (índice = sortOrder).
+ * POST { orderedIds: string[], scope? } — el orden es por catálogo (operativo o financiero); — mismo conjunto que en BD, nuevo orden (índice = sortOrder).
  */
 export async function POST(request: NextRequest) {
   try {
@@ -15,7 +16,7 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: "Se requiere orderedIds (arreglo)" }, { status: 400 });
     }
     const ids = orderedIds.map((id) => String(id)).filter(Boolean);
-    const existing = await prisma.incidentTypeDef.findMany({ select: { id: true } });
+    const existing = await prisma.incidentTypeDef.findMany({ where: { scope: incidentScope(body?.scope) }, select: { id: true } });
     const idSet = new Set(existing.map((t) => t.id));
     if (ids.length !== idSet.size || ids.some((id) => !idSet.has(id))) {
       return Response.json(

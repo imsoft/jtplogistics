@@ -28,6 +28,8 @@ function toDetail(
     comments: string | null;
     incident: string | null;
     incidentType: string | null;
+    financeIncident?: string | null;
+    financeIncidentTypes?: string[];
     sale?: number | null;
     cost?: number | null;
     extraCosts?: unknown;
@@ -69,6 +71,8 @@ function toDetail(
     comments: shipment.comments,
     incident: shipment.incident,
     incidentType: shipment.incidentType,
+    financeIncident: shipment.financeIncident ?? null,
+    financeIncidentTypes: shipment.financeIncidentTypes ?? [],
     createdAt: shipment.createdAt.toISOString(),
   };
 }
@@ -151,7 +155,7 @@ async function setEvidence(id: string, body: unknown, user: { id: string; name: 
   return Response.json({ evidenceReceivedOn: on ? on.toISOString().slice(0, 10) : null });
 }
 
-/** PATCH /api/collaborator/finances/[id] { evidenceReceived } o { incident, incidentType } — con permiso de editar Finanzas. */
+/** PATCH /api/collaborator/finances/[id] { evidenceReceived } o { financeIncident, financeIncidentTypes } — con permiso de editar Finanzas. */
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await requireCollaboratorOrAdmin();

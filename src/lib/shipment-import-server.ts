@@ -19,7 +19,7 @@ export async function importShipmentSheets(
   const [clients, units, incidentTypes, existing] = await Promise.all([
     prisma.client.findMany({ select: { name: true } }),
     prisma.unitTypeDef.findMany({ select: { value: true, name: true } }),
-    prisma.incidentTypeDef.findMany({ select: { value: true } }),
+    prisma.incidentTypeDef.findMany({ where: { scope: "operativa" }, select: { value: true } }),
     prisma.shipment.findMany({ where: { eco: { not: null } }, select: { eco: true } }),
   ]);
   const parsed = parseShipmentSheets(sheets, {
