@@ -8,7 +8,9 @@ export default defineConfig({
   migrations: {
     path: "prisma/migrations",
   },
+  // Migraciones y `prisma migrate deploy` por la conexión directa (en
+  // Supabase, el puerto 5432); si no está, la misma de la app.
   datasource: {
-    url: process.env["DATABASE_URL"],
+    url: process.env["DIRECT_URL"] || process.env["DATABASE_URL"],
   },
 });

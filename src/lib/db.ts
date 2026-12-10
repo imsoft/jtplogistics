@@ -1,10 +1,11 @@
 /**
- * Prisma client with Neon serverless adapter.
- * DB uses snake_case; Prisma uses camelCase in code via @map/@@map.
+ * Prisma con el conector estándar de PostgreSQL (`pg`). Funciona igual con
+ * Neon y con Supabase (en Supabase, DATABASE_URL es la del pooler, puerto 6543).
+ * La BD usa snake_case; en el código va en camelCase vía @map/@@map.
  */
 
 import { PrismaClient } from "@prisma/client";
-import { PrismaNeon } from "@prisma/adapter-neon";
+import { PrismaPg } from "@prisma/adapter-pg";
 import { fixWriteArgs } from "@/lib/db-phone-plates";
 
 const connectionString = process.env.DATABASE_URL;
@@ -12,7 +13,9 @@ if (!connectionString) {
   throw new Error("DATABASE_URL is not set");
 }
 
-const adapter = new PrismaNeon({ connectionString });
+// Pocas conexiones por instancia: en Vercel cada función abre su propio pool y
+// el pooler de la base es quien reparte.
+const adapter = new PrismaPg({ connectionString, max: 5 });
 
 /**
  * Teléfonos y placas siempre con guiones al guardar ("33-3410-9866",
