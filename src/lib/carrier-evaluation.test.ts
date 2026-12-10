@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { finalStars, isHalfStar, isMonthKey, monthKeyOf, monthLabel, monthlyAverage, scoreShipments, scoreToStars, shipmentMonth, toHalfStars } from "./carrier-evaluation";
+import { finalStars, generalAverage, isHalfStar, isMonthKey, monthKeyOf, monthLabel, monthlyAverage, scoreShipments, scoreToStars, shipmentMonth, toHalfStars } from "./carrier-evaluation";
 
 const ship = (status: string, incident: string | null = "No", deliveryOutcome: string | null = null) => ({ status, incident, deliveryOutcome });
 
@@ -59,5 +59,18 @@ describe("promedio mensual por departamento", () => {
     expect(monthlyAverage(4, []).average).toBe(4);
     expect(monthlyAverage(null, [{ department: "TI", stars: 2 }]).average).toBe(2);
     expect(monthlyAverage(null, []).average).toBeNull();
+  });
+});
+
+describe("calificación general con el equipo", () => {
+  it("promedia los meses solo si alguien evaluó", () => {
+    expect(generalAverage([{ autoStars: 4, evaluations: [] }])).toBeNull();
+    // Oct: solo automática 5; Nov: (5 + 3) / 2 = 4 → (5 + 4) / 2 = 4.5
+    expect(
+      generalAverage([
+        { autoStars: 5, evaluations: [] },
+        { autoStars: 5, evaluations: [{ department: "Logística", stars: 3 }] },
+      ]),
+    ).toBe(4.5);
   });
 });

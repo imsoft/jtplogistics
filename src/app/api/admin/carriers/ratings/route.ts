@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { adminHandler } from "@/lib/api-handler";
-import { scoreShipments, scoreToStars } from "@/lib/carrier-evaluation";
+import { generalAverage, scoreShipments, scoreToStars, shipmentMonth, toHalfStars, type PersonEvaluation } from "@/lib/carrier-evaluation";
 
 export interface CarrierRating {
   legalName: string;
@@ -18,8 +18,12 @@ export interface CarrierRating {
   deliveryRateScore: number | null;
   /** 0–100 ponderado | null sin embarques */
   overallScore: number | null;
-  /** 1–5 en medias (4.5) | null sin embarques */
+  /** Automática: 1–5 en medias (4.5) | null sin embarques */
   stars: number | null;
+  /** Promedio de sus meses con las evaluaciones del equipo (a un decimal) | null si nadie lo ha evaluado */
+  teamAverage: number | null;
+  /** General sin la manual: la del equipo si la hay; si no, la automática. */
+  generalStars: number | null;
   /** Calificación de JTP (1–5 en medias) | null si no se ha calificado */
   manualStars: number | null;
   manualNotes: string | null;
@@ -30,10 +34,10 @@ export interface CarrierRating {
 
 export function GET() {
   return adminHandler(async () => {
-    const [shipments, manualRatings, carriers] = await Promise.all([
+    const [shipments, manualRatings, carriers, teamEvals] = await Promise.all([
       prisma.shipment.findMany({
         where: { legalName: { not: null } },
-        select: { legalName: true, status: true, deliveryOutcome: true, incident: true },
+        select: { legalName: true, status: true, deliveryOutcome: true, incident: true, pickupDate: true, deliveryDate: true, createdAt: true },
       }),
       prisma.carrierManualRating.findMany({
         select: { legalName: true, stars: true, notes: true, updatedAt: true, ratedBy: { select: { name: true } } },
@@ -44,7 +48,31 @@ export function GET() {
         where: { role: "carrier", parentCarrierId: null },
         select: { profile: { select: { legalName: true } } },
       }),
+      prisma.carrierDepartmentEvaluation.findMany({ select: { legalName: true, month: true, department: true, stars: true } }),
     ]);
+
+    // Evaluaciones del equipo por razón social (sin mayúsculas) y mes.
+    const evalsByCarrier = new Map<string, Map<string, PersonEvaluation[]>>();
+    for (const e of teamEvals) {
+      const key = e.legalName.trim().toLowerCase();
+      const months = evalsByCarrier.get(key) ?? new Map<string, PersonEvaluation[]>();
+      months.set(e.month, [...(months.get(e.month) ?? []), { department: e.department, stars: e.stars }]);
+      evalsByCarrier.set(key, months);
+    }
+    /** Promedio general con el equipo: cada mes con embarques o evaluaciones, automática del mes + departamentos. */
+    const teamAverageFor = (legalName: string, list: typeof shipments) => {
+      const evals = evalsByCarrier.get(legalName.toLowerCase());
+      if (!evals) return null;
+      const byMonth = new Map<string, typeof shipments>();
+      for (const s of list) byMonth.set(shipmentMonth(s), [...(byMonth.get(shipmentMonth(s)) ?? []), s]);
+      const months = [...new Set([...byMonth.keys(), ...evals.keys()])];
+      return generalAverage(
+        months.map((m) => {
+          const st = scoreShipments(byMonth.get(m) ?? []);
+          return { autoStars: st ? scoreToStars(st.overallScore) : null, evaluations: evals.get(m) ?? [] };
+        }),
+      );
+    };
 
     const manualMap = new Map(manualRatings.map((m) => [m.legalName, m]));
 
@@ -61,6 +89,8 @@ export function GET() {
       const stats = scoreShipments(list);
       if (!stats) continue;
       const manual = manualMap.get(legalName);
+      const teamAverage = teamAverageFor(legalName, list);
+      const auto = scoreToStars(stats.overallScore);
       ratings.push({
         legalName,
         totalShipments: stats.total,
@@ -73,7 +103,9 @@ export function GET() {
         incidentFreeScore: stats.incidentFreeScore,
         deliveryRateScore: stats.deliveryRateScore,
         overallScore: stats.overallScore,
-        stars: scoreToStars(stats.overallScore),
+        stars: auto,
+        teamAverage,
+        generalStars: toHalfStars(teamAverage) ?? auto,
         manualStars: manual?.stars ?? null,
         manualNotes: manual?.notes ?? null,
         manualRatedByName: manual?.ratedBy?.name ?? null,
@@ -87,6 +119,7 @@ export function GET() {
       if (!legalName || seen.has(legalName.toLowerCase())) continue;
       seen.add(legalName.toLowerCase());
       const manual = manualMap.get(legalName);
+      const teamAverage = teamAverageFor(legalName, []);
       ratings.push({
         legalName,
         totalShipments: 0,
@@ -100,6 +133,8 @@ export function GET() {
         deliveryRateScore: null,
         overallScore: null,
         stars: null,
+        teamAverage,
+        generalStars: toHalfStars(teamAverage),
         manualStars: manual?.stars ?? null,
         manualNotes: manual?.notes ?? null,
         manualRatedByName: manual?.ratedBy?.name ?? null,

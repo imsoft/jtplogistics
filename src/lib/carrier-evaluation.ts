@@ -145,3 +145,14 @@ export function monthlyAverage(
 export function toHalfStars(value: number | null): number | null {
   return value === null ? null : Math.min(5, Math.max(1, Math.round(value * 2) / 2));
 }
+
+/**
+ * Calificación general con el equipo: el promedio de los promedios de cada mes
+ * (automática del mes + departamentos). Solo aplica si alguien de JTP ya lo
+ * evaluó algún mes; si no, null y se queda la automática de todos sus embarques.
+ */
+export function generalAverage(months: { autoStars: number | null; evaluations: PersonEvaluation[] }[]): number | null {
+  if (!months.some((m) => m.evaluations.length > 0)) return null;
+  const values = months.map((m) => monthlyAverage(m.autoStars, m.evaluations).average).filter((v): v is number => v !== null);
+  return values.length ? Math.round((values.reduce((a, b) => a + b, 0) / values.length) * 10) / 10 : null;
+}

@@ -5,7 +5,7 @@
  */
 
 import { prisma } from "@/lib/db";
-import { finalStars, monthLabel, monthlyAverage, scoreShipments, scoreToStars, shipmentMonth, toHalfStars, type DepartmentAverage, type ScoreStats } from "@/lib/carrier-evaluation";
+import { finalStars, generalAverage, monthLabel, monthlyAverage, scoreShipments, scoreToStars, shipmentMonth, toHalfStars, type DepartmentAverage, type ScoreStats } from "@/lib/carrier-evaluation";
 import { departmentAveragesFor } from "@/lib/carrier-month-evaluations-server";
 
 export interface MonthEvaluation {
@@ -31,7 +31,10 @@ export interface CarrierEvaluations {
   overall: {
     stats: ScoreStats | null;
     autoStars: number | null;
+    /** Promedio de sus meses con las evaluaciones del equipo; null si nadie lo ha evaluado. */
+    teamAverage: number | null;
     manualStars: number | null;
+    /** La que cuenta: la manual de JTP; si no, la del equipo; si no, la automática. */
     stars: number | null;
     notes: string | null;
   };
@@ -84,13 +87,20 @@ export async function evaluationsFor(legalName: string): Promise<CarrierEvaluati
 
   const overallStats = scoreShipments(shipments);
   const overallAuto = overallStats ? scoreToStars(overallStats.overallScore) : null;
+  const teamAverage = generalAverage(
+    keys.map((month) => {
+      const st = scoreShipments(byMonth.get(month) ?? []);
+      return { autoStars: st ? scoreToStars(st.overallScore) : null, evaluations: deptByMonth.get(month) ?? [] };
+    }),
+  );
   return {
     legalName: name,
     overall: {
       stats: overallStats,
       autoStars: overallAuto,
+      teamAverage,
       manualStars: manual?.stars ?? null,
-      stars: finalStars(overallAuto, manual?.stars ?? null),
+      stars: finalStars(toHalfStars(teamAverage) ?? overallAuto, manual?.stars ?? null),
       notes: manual?.notes ?? null,
     },
     months,

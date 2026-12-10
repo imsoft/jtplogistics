@@ -238,6 +238,14 @@ function CarrierCard({
                 Automático · {carrier.totalShipments} embarque{carrier.totalShipments !== 1 ? "s" : ""}
               </span>
             </div>
+            {carrier.teamAverage !== null && (
+              <div className="-mt-1.5 mb-3 flex items-center gap-3">
+                <StarRating stars={carrier.generalStars} showNumber />
+                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                  Con evaluaciones del equipo · {carrier.teamAverage.toFixed(1)}
+                </span>
+              </div>
+            )}
 
             {/* Score bars */}
             <div className="space-y-1.5">
@@ -332,7 +340,7 @@ export default function CarrierRatingsPage() {
     const min = parseInt(minShipments, 10) || 0;
     return ratings.filter((r) => {
       if (q && !r.legalName.toLowerCase().includes(q)) return false;
-      const shown = r.manualStars ?? r.stars;
+      const shown = r.manualStars ?? r.generalStars;
       if (starFilter !== "all" && (shown === null || Math.floor(shown) !== parseInt(starFilter, 10))) return false;
       if (r.totalShipments < min) return false;
       return true;
@@ -345,8 +353,8 @@ export default function CarrierRatingsPage() {
   const avgScore = scored.length > 0
     ? Math.round(scored.reduce((sum, r) => sum + (r.overallScore ?? 0), 0) / scored.length)
     : null;
-  const topCarriers = ratings.filter((r) => (r.manualStars ?? r.stars ?? 0) >= 4).length;
-  const criticalCarriers = ratings.filter((r) => { const v = r.manualStars ?? r.stars; return v !== null && v <= 2; }).length;
+  const topCarriers = ratings.filter((r) => (r.manualStars ?? r.generalStars ?? 0) >= 4).length;
+  const criticalCarriers = ratings.filter((r) => { const v = r.manualStars ?? r.generalStars; return v !== null && v <= 2; }).length;
 
   return (
     <div className="min-w-0 space-y-6">
@@ -386,7 +394,8 @@ export default function CarrierRatingsPage() {
           <li><b>Sin incidencias:</b> el porcentaje de embarques con la incidencia en «No».</li>
           <li>Se actualizan solas al cambiar el estado y la incidencia en la tabla de embarques. Un embarque cerrado cuenta con el resultado que tuvo su entrega.</li>
           <li>La calificación automática pondera Puntualidad 40 %, Sin incidencias 30 % y Tasa de entrega 30 %. Solo cuentan los embarques con transportista registrado.</li>
-          <li>Lo único manual es «Tu calificación», al pie de cada tarjeta: estrellas y, si quieres, una nota.</li>
+          <li>Si el equipo ya lo evaluó en la Evaluación mensual, la calificación general es el promedio de sus meses (automática del mes + cada departamento); es la que sale en la lista de proveedores.</li>
+          <li>«Calificación JTP», al pie de cada tarjeta, manda sobre todo lo demás: estrellas y, si quieres, una nota.</li>
         </ul>
       </div>
 
