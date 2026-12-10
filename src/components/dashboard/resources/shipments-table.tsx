@@ -9,7 +9,7 @@ import { DataTable, STICKY_ACTIONS_CLASS } from "@/components/ui/data-table";
 import { SortableColumnHeader } from "@/components/ui/sortable-column-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DatePicker } from "@/components/ui/date-picker";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { Label } from "@/components/ui/label";
 import { AppSelect } from "@/components/ui/app-select";
 import {
@@ -673,7 +673,7 @@ export function ShipmentsTable({
       getRowClassName={getRowClassName}
       searchOnOwnRow
       toolbar={
-        // Un solo renglón en escritorio: estado, las cuatro fechas, "Limpiar
+        // Un solo renglón en escritorio: estado, incidencia, las dos fechas, "Limpiar
         // filtros" y (lo pone la tabla) "Exportar", todos alineados abajo.
         <div className="flex w-full min-w-0 flex-col gap-3 sm:w-auto sm:flex-1 sm:flex-row sm:flex-wrap sm:items-end sm:gap-2">
           {/* flex + gap (no space-y): la lista trae un elemento oculto que con
@@ -704,50 +704,34 @@ export function ShipmentsTable({
               className="w-full"
             />
           </div>
-          {/* En celular, las fechas en dos columnas; en escritorio, en el mismo renglón. */}
-          <div className="grid grid-cols-2 gap-3 sm:contents">
-            <div className="flex min-w-0 flex-col gap-1.5 sm:w-36">
-              <Label htmlFor="shipment-filter-pickup-from" className="text-xs text-muted-foreground">
-                Recolección desde
+          {/* Un calendario por fecha: se eligen inicio y fin en el mismo. */}
+          <div className="grid grid-cols-1 gap-3 sm:contents">
+            <div className="flex min-w-0 flex-col gap-1.5 sm:w-56">
+              <Label htmlFor="shipment-filter-pickup" className="text-xs text-muted-foreground">
+                Recolección
               </Label>
-              <DatePicker
-                id="shipment-filter-pickup-from"
-                value={pickupFrom}
-                onChange={(value) => setPickupFrom(value)}
-                className="w-full"
+              <DateRangePicker
+                id="shipment-filter-pickup"
+                from={pickupFrom}
+                to={pickupTo}
+                onChange={(from, to) => {
+                  setPickupFrom(from);
+                  setPickupTo(to);
+                }}
               />
             </div>
-            <div className="flex min-w-0 flex-col gap-1.5 sm:w-36">
-              <Label htmlFor="shipment-filter-pickup-to" className="text-xs text-muted-foreground">
-                Recolección hasta
+            <div className="flex min-w-0 flex-col gap-1.5 sm:w-56">
+              <Label htmlFor="shipment-filter-delivery" className="text-xs text-muted-foreground">
+                Entrega
               </Label>
-              <DatePicker
-                id="shipment-filter-pickup-to"
-                value={pickupTo}
-                onChange={(value) => setPickupTo(value)}
-                className="w-full"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5 sm:w-36">
-              <Label htmlFor="shipment-filter-delivery-from" className="text-xs text-muted-foreground">
-                Entrega desde
-              </Label>
-              <DatePicker
-                id="shipment-filter-delivery-from"
-                value={deliveryFrom}
-                onChange={(value) => setDeliveryFrom(value)}
-                className="w-full"
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5 sm:w-36">
-              <Label htmlFor="shipment-filter-delivery-to" className="text-xs text-muted-foreground">
-                Entrega hasta
-              </Label>
-              <DatePicker
-                id="shipment-filter-delivery-to"
-                value={deliveryTo}
-                onChange={(value) => setDeliveryTo(value)}
-                className="w-full"
+              <DateRangePicker
+                id="shipment-filter-delivery"
+                from={deliveryFrom}
+                to={deliveryTo}
+                onChange={(from, to) => {
+                  setDeliveryFrom(from);
+                  setDeliveryTo(to);
+                }}
               />
             </div>
           </div>
