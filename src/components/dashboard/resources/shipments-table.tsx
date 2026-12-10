@@ -365,16 +365,12 @@ export function ShipmentsTable({
   const [statusFilter, setStatusFilter] = useState<string>(STATUS_FILTER_ALL);
   const [pickupFrom, setPickupFrom] = useState("");
   const [pickupTo, setPickupTo] = useState("");
-  const [deliveryFrom, setDeliveryFrom] = useState("");
-  const [deliveryTo, setDeliveryTo] = useState("");
   const [incidentFilter, setIncidentFilter] = useState<string>(STATUS_FILTER_ALL);
 
   const filters: Record<string, string> = {
     ...(statusFilter !== STATUS_FILTER_ALL ? { status: statusFilter } : {}),
     ...(pickupFrom ? { pickupFrom } : {}),
     ...(pickupTo ? { pickupTo } : {}),
-    ...(deliveryFrom ? { deliveryFrom } : {}),
-    ...(deliveryTo ? { deliveryTo } : {}),
     ...(incidentFilter !== STATUS_FILTER_ALL ? { incident: incidentFilter } : {}),
   };
 
@@ -583,8 +579,6 @@ export function ShipmentsTable({
     setStatusFilter(STATUS_FILTER_ALL);
     setPickupFrom("");
     setPickupTo("");
-    setDeliveryFrom("");
-    setDeliveryTo("");
     setIncidentFilter(STATUS_FILTER_ALL);
   }, []);
 
@@ -704,36 +698,20 @@ export function ShipmentsTable({
               className="w-full"
             />
           </div>
-          {/* Un calendario por fecha: se eligen inicio y fin en el mismo. */}
-          <div className="grid grid-cols-1 gap-3 sm:contents">
-            <div className="flex min-w-0 flex-col gap-1.5 sm:w-56">
-              <Label htmlFor="shipment-filter-pickup" className="text-xs text-muted-foreground">
-                Recolección
-              </Label>
-              <DateRangePicker
-                id="shipment-filter-pickup"
-                from={pickupFrom}
-                to={pickupTo}
-                onChange={(from, to) => {
-                  setPickupFrom(from);
-                  setPickupTo(to);
-                }}
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5 sm:w-56">
-              <Label htmlFor="shipment-filter-delivery" className="text-xs text-muted-foreground">
-                Entrega
-              </Label>
-              <DateRangePicker
-                id="shipment-filter-delivery"
-                from={deliveryFrom}
-                to={deliveryTo}
-                onChange={(from, to) => {
-                  setDeliveryFrom(from);
-                  setDeliveryTo(to);
-                }}
-              />
-            </div>
+          {/* Un solo calendario de recolección: se eligen inicio y fin en el mismo. */}
+          <div className="flex min-w-0 flex-col gap-1.5 sm:w-56">
+            <Label htmlFor="shipment-filter-pickup" className="text-xs text-muted-foreground">
+              Recolección
+            </Label>
+            <DateRangePicker
+              id="shipment-filter-pickup"
+              from={pickupFrom}
+              to={pickupTo}
+              onChange={(from, to) => {
+                setPickupFrom(from);
+                setPickupTo(to);
+              }}
+            />
           </div>
           <div className="flex w-full flex-col gap-2 sm:ml-auto sm:w-auto sm:shrink-0 sm:flex-row">
             <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={clearFilters}>
