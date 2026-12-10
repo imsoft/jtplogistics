@@ -157,7 +157,12 @@ export default function ClientProfilePage() {
       )}
 
       {/* En el perfil solo se consultan; se agregan, quitan y editan en "Editar". */}
-      <ClientAssignedRoutesCard routes={routes} loaded={routesLoaded} canAssign={false} />
+      <ClientAssignedRoutesCard
+        routes={routes}
+        loaded={routesLoaded}
+        canAssign={false}
+        client={{ id: client.id, name: client.name, contactName: client.contactName, phone: client.phone, email: client.email }}
+      />
 
       <ClientLocationsCard clientId={id} routes={routes} loaded={routesLoaded} canEdit={false} />
     </div>

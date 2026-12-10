@@ -4,6 +4,7 @@ import { hasModuleAccess, requireModuleAccess } from "@/lib/module-access";
 import { logAudit } from "@/lib/audit-log";
 import { sendClientRouteAlert } from "@/lib/client-route-alerts-server";
 import { routeCreatorName } from "@/lib/api/route-utils";
+import { priceForYear, tariffYear } from "@/lib/client-route-prices";
 
 /**
  * Rutas asignadas a un cliente. Una sola API para los dos paneles: quien
@@ -85,9 +86,12 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
             unitTargets: { select: { unitType: true, target: true } },
           },
         },
+        prices: { select: { year: true, target: true }, orderBy: { year: "asc" } },
       },
       orderBy: { createdAt: "asc" },
     });
+    // La tarifa que se propone en los embarques es la del año en curso.
+    const year = tariffYear();
 
     const canSeeTargets = await hasModuleAccess(session.user, "Routes", "view");
     return Response.json(
@@ -101,9 +105,10 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ id: 
         // El target de JTP es de Rutas: con solo Clientes se ve el tipo de unidad, no el precio.
         unitTargets: canSeeTargets ? cr.route.unitTargets : cr.route.unitTargets.map((u) => ({ unitType: u.unitType, target: null })),
         status: cr.route.status,
-        target: cr.target ?? null,
+        target: priceForYear(cr.prices, year, cr.target ?? null),
         weeklyVolume: cr.weeklyVolume ?? null,
-        clientTarget: cr.target ?? null,
+        clientTarget: priceForYear(cr.prices, year, cr.target ?? null),
+        prices: cr.prices,
         clientWeeklyVolume: cr.weeklyVolume ?? null,
         createdByName: routeCreatorName(cr.route),
       }))

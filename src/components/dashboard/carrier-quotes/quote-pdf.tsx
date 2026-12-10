@@ -133,10 +133,12 @@ function Signatures({
   creatorName,
   creatorPosition,
   contactName,
+  acceptLabel = "Aceptamos cotización",
 }: {
   creatorName?: string;
   creatorPosition?: string;
   contactName?: string;
+  acceptLabel?: string;
 }) {
   return (
     // Las firmas viajan juntas: sin esto las líneas se quedan en una página
@@ -159,7 +161,7 @@ function Signatures({
           ) : null}
         </View>
         <View style={s.sigColumn}>
-          <Text style={s.sigLabel}>Aceptamos cotización</Text>
+          <Text style={s.sigLabel}>{acceptLabel}</Text>
           <View style={s.sigSpace} />
           <View style={s.sigLine} />
           {contactName ? <Text style={s.sigName}>{pdfUpper(contactName)}</Text> : null}
@@ -186,21 +188,27 @@ interface Props {
   creatorPosition?: string;
   /** El internacional dice la moneda, lleva código postal y sus propios textos. */
   international?: boolean;
+  /** Mismo formato para otros documentos (el tarifario del cliente): título, renglón del número y vigencia. */
+  documentTitle?: string;
+  numberText?: string;
+  validityText?: string;
+  /** Rótulo de la firma del cliente ("Aceptamos tarifario"). */
+  acceptLabel?: string;
 }
 
-export function QuotePdf({ data, logoUrl, termsJson, creatorName, creatorPosition, international = false }: Props) {
+export function QuotePdf({ data, logoUrl, termsJson, creatorName, creatorPosition, international = false, documentTitle, numberText, validityText, acceptLabel }: Props) {
   const today = new Date();
   const dateStr = formatDateEs(today);
   const rowBg = (i: number) => (i % 2 === 0 ? BRAND_LIGHT : WHITE);
 
   return (
-    <Document title={`Cotizacion-${data.quoteNumber}`}>
+    <Document title={documentTitle ? `${documentTitle}-${data.quoteNumber}` : `Cotizacion-${data.quoteNumber}`}>
       {/* ── Página 1: Cotización ── */}
       <Page size="LETTER" style={s.page}>
         <PageHeader logoUrl={logoUrl} date={dateStr} />
         <PageFooter />
         <View style={s.titleWrapper}>
-          <Text style={s.titleText}>{international ? "Propuesta de servicio internacional" : "Propuesta de servicio Nacional / Internacional"}</Text>
+          <Text style={s.titleText}>{documentTitle ?? (international ? "Propuesta de servicio internacional" : "Propuesta de servicio Nacional / Internacional")}</Text>
         </View>
         <View style={[s.companyRow, { marginBottom: 2 }]}>
           <Text style={s.companyLabel}>Compañía:</Text>
@@ -228,7 +236,7 @@ export function QuotePdf({ data, logoUrl, termsJson, creatorName, creatorPositio
           <View style={{ marginBottom: 10 }} />
         )}
         <View style={s.quoteNumWrapper}>
-          <Text style={s.quoteNumText}>No. de cotización {data.quoteNumber}</Text>
+          <Text style={s.quoteNumText}>{numberText ?? `No. de cotización ${data.quoteNumber}`}</Text>
         </View>
         <View style={s.table}>
           <View style={s.tableHead}>
@@ -255,11 +263,12 @@ export function QuotePdf({ data, logoUrl, termsJson, creatorName, creatorPositio
             agrupan con las firmas, una tabla larga manda todo el bloque a la
             hoja siguiente y deja la primera a medias. */}
         {renderLexicalContent(termsJson.bulletsJson, lexStyles, { sentenceCase: true })}
-        <Text style={s.validity}>{formatValidUntilEs(data.validUntil)}</Text>
+        <Text style={s.validity}>{validityText ?? formatValidUntilEs(data.validUntil)}</Text>
         <Signatures
           creatorName={creatorName}
           creatorPosition={creatorPosition}
           contactName={data.contact}
+          acceptLabel={acceptLabel}
         />
       </Page>
 
@@ -274,6 +283,7 @@ export function QuotePdf({ data, logoUrl, termsJson, creatorName, creatorPositio
           creatorName={creatorName}
           creatorPosition={creatorPosition}
           contactName={data.contact}
+          acceptLabel={acceptLabel}
         />
       </Page>
 
@@ -290,6 +300,7 @@ export function QuotePdf({ data, logoUrl, termsJson, creatorName, creatorPositio
           creatorName={creatorName}
           creatorPosition={creatorPosition}
           contactName={data.contact}
+          acceptLabel={acceptLabel}
         />
       </Page>
 
@@ -305,6 +316,7 @@ export function QuotePdf({ data, logoUrl, termsJson, creatorName, creatorPositio
           creatorName={creatorName}
           creatorPosition={creatorPosition}
           contactName={data.contact}
+          acceptLabel={acceptLabel}
         />
       </Page>
       )}

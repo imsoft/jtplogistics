@@ -485,9 +485,26 @@ model ClientRoute {
   createdAt    DateTime @default(now()) @map("created_at")
   client       Client   @relation(fields: [clientId], references: [id], onDelete: Cascade)
   route        Route    @relation(fields: [routeId], references: [id], onDelete: Cascade)
+  /// Tarifa de cada año (2026, 2027…). La del año en curso es la que se
+  /// propone en los embarques; `target` se mantiene igual a ella.
+  prices       ClientRoutePrice[]
 
   @@unique([clientId, routeId, unitType])
   @@map("client_routes")
+}
+
+/// Tarifa de una ruta del cliente en un año. El año siguiente se arma con un
+/// aumento en % sobre el anterior (Clientes → Editar → Aumento anual).
+model ClientRoutePrice {
+  id            String      @id @default(cuid()) @map("id")
+  clientRouteId String      @map("client_route_id")
+  clientRoute   ClientRoute @relation(fields: [clientRouteId], references: [id], onDelete: Cascade)
+  year          Int         @map("year")
+  target        Float       @map("target")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  @@unique([clientRouteId, year])
+  @@map("client_route_prices")
 }
 
 // ---- App: log de cambios en rutas (solo admin) ----
