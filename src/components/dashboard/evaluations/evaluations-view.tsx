@@ -114,7 +114,13 @@ function MonthRow({ m, onSave }: { m: MonthEvaluation; onSave?: (month: string, 
           <div className="mt-1 flex items-center gap-2">
             <StarRating stars={m.stars} size="md" showNumber />
             <span className="text-muted-foreground text-xs">
-              {m.manualStars !== null ? "Ajustada por JTP" : m.stars !== null ? "Automática" : "Sin embarques este mes"}
+              {m.manualStars !== null
+                ? "Ajustada por JTP"
+                : m.departments.length > 0 && m.average !== null
+                  ? `Promedio con el equipo (${m.average.toFixed(1)})`
+                  : m.stars !== null
+                    ? "Automática"
+                    : "Sin embarques este mes"}
             </span>
           </div>
         </div>
@@ -145,8 +151,10 @@ function MonthRow({ m, onSave }: { m: MonthEvaluation; onSave?: (month: string, 
               <Label>Calificación de JTP para este mes</Label>
               <StarInput value={stars} onChange={setStars} disabled={busy} />
               <p className="text-muted-foreground text-xs">
-                Toca la mitad izquierda de una estrella para media. Sin estrellas, se queda la automática
-                {m.autoStars !== null ? ` (${m.autoStars.toFixed(1)})` : ""}.
+                Toca la mitad izquierda de una estrella para media. Sin estrellas, se queda
+                {m.departments.length > 0 && m.average !== null
+                  ? ` el promedio con el equipo (${m.average.toFixed(1)})`
+                  : ` la automática${m.autoStars !== null ? ` (${m.autoStars.toFixed(1)})` : ""}`}.
               </p>
             </div>
             <div className="space-y-1.5">
