@@ -6,6 +6,8 @@ import { Label } from "@/components/ui/label";
 import { InfoHint } from "@/components/ui/info-hint";
 import { SAVE_CHANGES, removeItem, useConfirm } from "@/components/ui/confirm-provider";
 import { tariffYear, withIncrease, yearsOf } from "@/lib/client-route-prices";
+import { useUnitTypes } from "@/hooks/use-unit-types";
+import { EMPTY_ROUTE_FILTERS, RouteFilterBar, type RouteFilters, filterRoutes } from "@/components/dashboard/routes/route-filter-bar";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -36,6 +38,8 @@ interface CarrierRouteListItem {
     destination: string;
     target: number | null;
     description: string | null;
+    destinationState?: string | null;
+    status?: string;
   };
 }
 
@@ -72,9 +76,24 @@ export function CarrierRoutesManager({ routes, carrierId, onRouteDeleted, readOn
 
   // Ruta, target JTP, costo del año en curso, diferencia, costos de otros años, condición y acción.
   const gridTemplate = ["minmax(200px,1fr)", "110px", "130px", "100px", ...otherYears.map(() => "130px"), "190px", ...(readOnly ? [] : ["48px"])].join(" ");
-  const sorted = useMemo(
-    () => [...routesToShow].sort((a, b) => a.route.origin.localeCompare(b.route.origin, "es") || a.route.destination.localeCompare(b.route.destination, "es")),
+  // Buscador y filtros (los mismos que en las rutas de los clientes).
+  const unitTypes = useUnitTypes();
+  const unitTypeLabel = useMemo(() => Object.fromEntries(unitTypes.map((u) => [u.value, u.label])), [unitTypes]);
+  const [filters, setFilters] = useState<RouteFilters>(EMPTY_ROUTE_FILTERS);
+  const rows = useMemo(
+    () =>
+      routesToShow.map((cr) => ({
+        ...cr,
+        origin: cr.route.origin,
+        destination: cr.route.destination,
+        destinationState: cr.route.destinationState ?? null,
+        status: cr.route.status ?? "",
+      })),
     [routesToShow]
+  );
+  const sorted = useMemo(
+    () => filterRoutes(rows, filters, (cr) => (cr.carrierTarget ?? null)),
+    [rows, filters]
   );
 
   /** Varios costos a la vez (aumento anual o quitar un año). */
@@ -274,6 +293,8 @@ export function CarrierRoutesManager({ routes, carrierId, onRouteDeleted, readOn
           )}
         </div>
       )}
+      <RouteFilterBar routes={rows} filters={filters} onChange={setFilters} unitTypeLabel={unitTypeLabel} year={current} priceWord="costo" />
+      {sorted.length === 0 && <p className="text-muted-foreground px-4 pb-4 text-sm">Ninguna ruta coincide con los filtros.</p>}
     <div className="overflow-x-auto">
       <div className="min-w-180">
         <div className="grid gap-3 border-b bg-muted/40 px-4 py-2 text-xs font-medium text-muted-foreground" style={{ gridTemplateColumns: gridTemplate }}>
