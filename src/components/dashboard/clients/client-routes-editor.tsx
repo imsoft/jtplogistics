@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { InfoHint } from "@/components/ui/info-hint";
 import { FormSection } from "@/components/ui/form-section";
 import { Badge } from "@/components/ui/badge";
 import { removeItem, useConfirm } from "@/components/ui/confirm-provider";
@@ -217,7 +218,12 @@ export function ClientRoutesEditorCard({ editor }: { editor: Editor }) {
       {increaseOpen && (
         <div className="mx-4 mt-4 flex flex-col gap-3 rounded-lg border bg-muted/30 p-3 sm:flex-row sm:items-end">
           <div className="space-y-1.5">
-            <Label htmlFor="increase-pct">Aumento para {lastYear + 1} (%)</Label>
+            <Label htmlFor="increase-pct" className="flex items-center gap-1.5">
+              Aumento para {lastYear + 1} (%)
+              <InfoHint>
+                Crea la columna {lastYear + 1} con las tarifas de {lastYear} más ese porcentaje. Puedes ajustar cualquier tarifa antes de guardar.
+              </InfoHint>
+            </Label>
             <Input
               id="increase-pct"
               inputMode="decimal"
@@ -226,10 +232,7 @@ export function ClientRoutesEditorCard({ editor }: { editor: Editor }) {
               className="w-32"
             />
           </div>
-          <p className="text-muted-foreground flex-1 text-xs">
-            Crea la columna {lastYear + 1} con las tarifas de {lastYear} más ese porcentaje. Puedes ajustar cualquier tarifa antes de guardar.
-          </p>
-          <div className="flex gap-2">
+          <div className="flex gap-2 sm:ml-auto">
             <Button type="button" variant="ghost" size="sm" onClick={() => setIncreaseOpen(false)}>
               Cancelar
             </Button>
