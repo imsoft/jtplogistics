@@ -10,6 +10,8 @@ interface ResourceListPageProps {
   description: string;
   newHref?: string;
   newLabel?: string;
+  /** Botones extra junto al de "nuevo" (p. ej. importar). */
+  actions?: React.ReactNode;
   children: React.ReactNode;
 }
 
@@ -19,6 +21,7 @@ export function ResourceListPage({
   description,
   newHref,
   newLabel,
+  actions,
   children,
 }: ResourceListPageProps) {
   return (
@@ -37,13 +40,18 @@ export function ResourceListPage({
             {description}
           </p>
         </div>
-        {newHref && newLabel ? (
-          <Button asChild className="w-full shrink-0 sm:ml-auto sm:w-fit" size="sm">
-            <Link href={newHref}>
-              <Plus className="size-4" />
-              {newLabel}
-            </Link>
-          </Button>
+        {actions || (newHref && newLabel) ? (
+          <div className="flex flex-col gap-2 sm:ml-auto sm:flex-row sm:items-center">
+            {actions}
+            {newHref && newLabel ? (
+              <Button asChild className="w-full shrink-0 sm:w-fit" size="sm">
+                <Link href={newHref}>
+                  <Plus className="size-4" />
+                  {newLabel}
+                </Link>
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </div>
       <Separator />
