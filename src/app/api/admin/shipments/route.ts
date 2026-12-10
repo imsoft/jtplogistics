@@ -1,5 +1,6 @@
 import { Prisma, ShipmentStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { incidentWhere } from "@/lib/shipment-filters";
 import { SHIPMENT_STATUS_VALUES } from "@/lib/shipment-statuses";
 import { searchTerms } from "@/lib/search";
 import { readExtraCosts } from "@/lib/shipment-extras";
@@ -94,6 +95,7 @@ export function GET(request: Request) {
     const pickupTo = searchParams.get("pickupTo");
     const deliveryFrom = searchParams.get("deliveryFrom");
     const deliveryTo = searchParams.get("deliveryTo");
+    const incidentFilter = incidentWhere(searchParams.get("incident"));
     const sortBy = searchParams.get("sortBy") ?? "createdAt";
     const sortDir = searchParams.get("sortDir") === "asc" ? "asc" : "desc";
 
@@ -128,6 +130,8 @@ export function GET(request: Request) {
     if (deliveryFrom) delivery.gte = new Date(`${deliveryFrom}T00:00:00.000Z`);
     if (deliveryTo) delivery.lte = new Date(`${deliveryTo}T23:59:59.999Z`);
     if (deliveryFrom || deliveryTo) where.deliveryDate = delivery;
+
+    if (incidentFilter) where.AND = [incidentFilter];
 
     const orderBy: Prisma.ShipmentOrderByWithRelationInput = SORTABLE_FIELDS.has(sortBy)
       ? ({ [sortBy]: sortDir } as Prisma.ShipmentOrderByWithRelationInput)

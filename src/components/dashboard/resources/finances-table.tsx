@@ -17,6 +17,10 @@ import { shipmentStatusDisplay } from "@/components/dashboard/resources/shipment
 import type { FinanceListRow } from "@/types/finance.types";
 import { useCollaboratorPermissions } from "@/hooks/use-collaborator-permissions";
 import { RowDeleteDialog } from "@/components/dashboard/resources/row-delete-dialog";
+import { AppSelect } from "@/components/ui/app-select";
+import { Label } from "@/components/ui/label";
+import { incidentAllowsIncidentType } from "@/lib/incident-yes-no";
+import { ecoNumber, sortByEco } from "@/lib/shipment-filters";
 
 function fmtDate(iso: string | null) {
   if (!iso) return null;
@@ -60,6 +64,8 @@ function getColumns(): ColumnDef<FinanceListRow>[] {
     {
       accessorKey: "eco",
       header: ({ column }) => <SortableColumnHeader column={column} title="ECO" />,
+      // Por número: J - 9 antes que J - 10.
+      sortingFn: (a, b) => ecoNumber(a.original.eco) - ecoNumber(b.original.eco) || (a.original.eco ?? "").localeCompare(b.original.eco ?? ""),
       cell: ({ row }) => row.getValue("eco") ?? <span className="text-muted-foreground">—</span>,
     },
     {
@@ -195,6 +201,15 @@ export function FinancesTable({
     endpoint,
     "Error al cargar finanzas"
   );
+  const [incidentFilter, setIncidentFilter] = useState("all");
+  // Ordenados por ECO (así salen también al exportar) y filtrados por incidencia.
+  const visibleRows = useMemo(() => {
+    const filtered =
+      incidentFilter === "all"
+        ? rows
+        : rows.filter((r) => incidentAllowsIncidentType(r.incident ?? "") === (incidentFilter === "si"));
+    return sortByEco(filtered);
+  }, [rows, incidentFilter]);
 
 
   if (!isLoaded) return <DataTableSkeleton />;
@@ -236,7 +251,24 @@ export function FinancesTable({
     <DataTable<FinanceListRow, unknown>
       exportTitle="Tabla de finanzas"
       columns={columns}
-      data={rows}
+      data={visibleRows}
+      toolbar={
+        <div className="flex w-full flex-col gap-1.5 sm:w-44">
+          <Label htmlFor="finance-filter-incident" className="text-xs text-muted-foreground">
+            Incidencia
+          </Label>
+          <AppSelect
+            value={incidentFilter}
+            onValueChange={(v) => setIncidentFilter(v || "all")}
+            options={[
+              { value: "all", label: "Todas" },
+              { value: "si", label: "Con incidencia" },
+              { value: "no", label: "Sin incidencia" },
+            ]}
+            className="w-full"
+          />
+        </div>
+      }
       filterColumn="search"
       filterPlaceholder="Buscar embarques…"
       initialColumnVisibility={{ search: false }}

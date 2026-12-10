@@ -18,6 +18,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { formatMxn, formatPhone } from "@/lib/utils";
+import { sortByEco } from "@/lib/shipment-filters";
 import { formatIncidentYesNo, incidentAllowsIncidentType } from "@/lib/incident-yes-no";
 import { getIncidentTypeLabel } from "@/lib/incident-type-label";
 import { useIncidentTypes } from "@/hooks/use-incident-types";
@@ -366,6 +367,7 @@ export function ShipmentsTable({
   const [pickupTo, setPickupTo] = useState("");
   const [deliveryFrom, setDeliveryFrom] = useState("");
   const [deliveryTo, setDeliveryTo] = useState("");
+  const [incidentFilter, setIncidentFilter] = useState<string>(STATUS_FILTER_ALL);
 
   const filters: Record<string, string> = {
     ...(statusFilter !== STATUS_FILTER_ALL ? { status: statusFilter } : {}),
@@ -373,6 +375,7 @@ export function ShipmentsTable({
     ...(pickupTo ? { pickupTo } : {}),
     ...(deliveryFrom ? { deliveryFrom } : {}),
     ...(deliveryTo ? { deliveryTo } : {}),
+    ...(incidentFilter !== STATUS_FILTER_ALL ? { incident: incidentFilter } : {}),
   };
 
   const {
@@ -582,6 +585,7 @@ export function ShipmentsTable({
     setPickupTo("");
     setDeliveryFrom("");
     setDeliveryTo("");
+    setIncidentFilter(STATUS_FILTER_ALL);
   }, []);
 
   useEffect(() => {
@@ -597,8 +601,13 @@ export function ShipmentsTable({
   const fetchAllForExport = useCallback(async () => {
     const res = await fetch(`${endpoint}?${buildQuery({ all: "1" })}`);
     if (!res.ok) throw new Error();
-    return ((await res.json()) as { data: Shipment[] }).data;
-  }, [buildQuery, endpoint]);
+    const rows = ((await res.json()) as { data: Shipment[] }).data;
+    // Sin orden elegido (o al ordenar por ECO), los J-XXX salen por número: J - 9 antes que J - 10.
+    const sort = sorting[0];
+    if (!sort) return sortByEco(rows);
+    if (sort.id === "eco") return sortByEco(rows, sort.desc ? "desc" : "asc");
+    return rows;
+  }, [buildQuery, endpoint, sorting]);
 
   if (isLoading) return <DataTableSkeleton />;
   if (error) return <p className="text-destructive text-sm">{error}</p>;
@@ -677,6 +686,21 @@ export function ShipmentsTable({
               value={statusFilter}
               onValueChange={(v) => setStatusFilter(v || STATUS_FILTER_ALL)}
               options={[{value: STATUS_FILTER_ALL, label: "Todos los estados"}, ...(Object.keys(SHIPMENT_STATUS_CONFIG) as ShipmentStatus[]).map((key) => ({value: key, label: SHIPMENT_STATUS_CONFIG[key].label}))]}
+              className="w-full"
+            />
+          </div>
+          <div className="flex w-full flex-col gap-1.5 sm:w-40">
+            <Label htmlFor="shipment-filter-incident" className="text-xs text-muted-foreground">
+              Incidencia
+            </Label>
+            <AppSelect
+              value={incidentFilter}
+              onValueChange={(v) => setIncidentFilter(v || STATUS_FILTER_ALL)}
+              options={[
+                { value: STATUS_FILTER_ALL, label: "Todas" },
+                { value: "si", label: "Con incidencia" },
+                { value: "no", label: "Sin incidencia" },
+              ]}
               className="w-full"
             />
           </div>
