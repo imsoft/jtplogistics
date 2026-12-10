@@ -19,10 +19,8 @@ import {
   ROUTE_STATUS_VARIANT,
   clientRoutesEndpoint,
   groupByUnitType,
-  matchesRouteSearch,
-  sortRoutes,
 } from "./client-routes";
-import { RouteFilterBar } from "./client-tariff";
+import { EMPTY_ROUTE_FILTERS, RouteFilterBar, type RouteFilters, filterRoutes } from "./client-tariff";
 
 /** Tarifas capturadas: ruta → año → texto del campo. */
 type PriceInputs = Record<string, Record<number, string>>;
@@ -173,18 +171,14 @@ export function ClientRoutesEditorCard({ editor }: { editor: Editor }) {
     for (const ut of unitTypes) map[ut.value] = ut.label;
     return map;
   }, [unitTypes]);
-  const [search, setSearch] = useState("");
-  const [unit, setUnit] = useState("");
+  const [filters, setFilters] = useState<RouteFilters>(EMPTY_ROUTE_FILTERS);
   const [increaseOpen, setIncreaseOpen] = useState(false);
   const [percent, setPercent] = useState("");
 
-  const unitOptions = useMemo(
-    () => [...new Set(routes.map((r) => r.unitType))].map((u) => ({ value: u, label: unitTypeLabel[u] ?? u })).sort((a, b) => a.label.localeCompare(b.label, "es")),
-    [routes, unitTypeLabel]
-  );
+  // El precio que filtran es el que está capturado en pantalla (aunque no se haya guardado).
   const shown = useMemo(
-    () => sortRoutes(routes.filter((r) => (!unit || r.unitType === unit) && matchesRouteSearch(r, search))),
-    [routes, unit, search]
+    () => filterRoutes(routes, filters, (r) => parseMxn(prices[r.clientRouteId]?.[current] ?? "") ?? null),
+    [routes, filters, prices, current]
   );
 
   if (!routesLoaded || routes.length === 0) return null;
@@ -243,7 +237,7 @@ export function ClientRoutesEditorCard({ editor }: { editor: Editor }) {
         </div>
       )}
       <div className="pt-4">
-        <RouteFilterBar search={search} onSearch={setSearch} unit={unit} onUnit={setUnit} unitOptions={unitOptions} />
+        <RouteFilterBar routes={routes} filters={filters} onChange={setFilters} unitTypeLabel={unitTypeLabel} year={current} />
       </div>
       {shown.length === 0 && <p className="text-muted-foreground px-4 pb-4 text-sm">Ninguna ruta coincide con la búsqueda.</p>}
       <div className="space-y-0">

@@ -8,8 +8,8 @@ import { useUnitTypes } from "@/hooks/use-unit-types";
 import { ROUTE_STATUS_LABELS } from "@/lib/constants/route-status";
 import { formatMxn } from "@/lib/utils";
 import { priceForYear, tariffYear, yearsOf } from "@/lib/client-route-prices";
-import { type AssignedRoute, ROUTE_STATUS_VARIANT, groupByUnitType, matchesRouteSearch, sortRoutes } from "./client-routes";
-import { ClientTariffButton, RouteFilterBar } from "./client-tariff";
+import { type AssignedRoute, ROUTE_STATUS_VARIANT, groupByUnitType } from "./client-routes";
+import { ClientTariffButton, EMPTY_ROUTE_FILTERS, RouteFilterBar, type RouteFilters, filterRoutes } from "./client-tariff";
 
 /**
  * Tarjeta de solo lectura con las rutas asignadas a un cliente (perfil): en
@@ -35,18 +35,13 @@ export function ClientAssignedRoutesCard({
     for (const ut of unitTypes) map[ut.value] = ut.label;
     return map;
   }, [unitTypes]);
-  const [search, setSearch] = useState("");
-  const [unit, setUnit] = useState("");
+  const [filters, setFilters] = useState<RouteFilters>(EMPTY_ROUTE_FILTERS);
 
   const current = tariffYear();
   const years = useMemo(() => yearsOf(routes.map((r) => ({ prices: r.prices ?? [] })), current), [routes, current]);
-  const unitOptions = useMemo(
-    () => [...new Set(routes.map((r) => r.unitType))].map((u) => ({ value: u, label: unitTypeLabel[u] ?? u })).sort((a, b) => a.label.localeCompare(b.label, "es")),
-    [routes, unitTypeLabel]
-  );
   const shown = useMemo(
-    () => sortRoutes(routes.filter((r) => (!unit || r.unitType === unit) && matchesRouteSearch(r, search))),
-    [routes, unit, search]
+    () => filterRoutes(routes, filters, (r) => priceForYear(r.prices ?? [], current, r.clientTarget)),
+    [routes, filters, current]
   );
 
   return (
@@ -68,7 +63,7 @@ export function ClientAssignedRoutesCard({
           </p>
         ) : (
           <>
-            <RouteFilterBar search={search} onSearch={setSearch} unit={unit} onUnit={setUnit} unitOptions={unitOptions} />
+            <RouteFilterBar routes={routes} filters={filters} onChange={setFilters} unitTypeLabel={unitTypeLabel} year={current} />
             {shown.length === 0 && <p className="text-muted-foreground px-4 pb-4 text-sm">Ninguna ruta coincide con la búsqueda.</p>}
             <div className="space-y-0">
               {groupByUnitType(shown).map(([ut, items]) => (
