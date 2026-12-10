@@ -649,26 +649,15 @@ export function ShipmentForm({
           title="Tarifas"
           description={
             lockedAtLoad
-              ? "El embarque está bloqueado, pero las tarifas sí se pueden capturar."
+              ? "El embarque está bloqueado, pero los costos extra sí se pueden capturar."
               : "Solo las ven dirección y quien tiene acceso a Finanzas. Al cerrar el embarque pasan a la tabla de finanzas."
           }
           aside={<span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-amber-800">Confidencial</span>}
         >
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="shipment-sale">Tarifa de venta (precio al cliente)</Label>
-              <div className="flex items-center gap-2">
-                <span className="text-muted-foreground text-sm">$</span>
-                <Input
-                  id="shipment-sale"
-                  inputMode="decimal"
-                  value={sale}
-                  onChange={(e) => {
-                    setSaleTouched(true);
-                    setSale(formatMxnLive(e.target.value));
-                  }}
-                />
-              </div>
+              <p className="text-sm font-medium">Tarifa de venta (precio al cliente)</p>
+              <TariffAmount value={sale} />
               {agreedSale != null && (
                 <p className={`flex items-center gap-1 text-xs ${parseMxn(sale) === agreedSale ? "text-green-700" : "text-muted-foreground"}`}>
                   {parseMxn(sale) === agreedSale ? (
@@ -695,19 +684,8 @@ export function ShipmentForm({
               )}
             </div>
             <div className="space-y-2">
-              <Label htmlFor="shipment-cost">Tarifa de compra (precio del transportista)</Label>
-              <div className="flex items-center gap-2">
-                <span className="text-muted-foreground text-sm">$</span>
-                <Input
-                  id="shipment-cost"
-                  inputMode="decimal"
-                  value={cost}
-                  onChange={(e) => {
-                    setCostTouched(true);
-                    setCost(formatMxnLive(e.target.value));
-                  }}
-                />
-              </div>
+              <p className="text-sm font-medium">Tarifa de compra (precio del transportista)</p>
+              <TariffAmount value={cost} />
               {agreedCostValue != null && (
                 <p className={`flex items-center gap-1 text-xs ${parseMxn(cost) === agreedCostValue ? "text-green-700" : "text-muted-foreground"}`}>
                   {parseMxn(cost) === agreedCostValue ? (
@@ -904,5 +882,14 @@ function DeliveryAddressPicker({
         </p>
       )}
     </div>
+  );
+}
+
+/** Monto de una tarifa, solo lectura: sale de las tarifas acordadas o de lo ya guardado. */
+function TariffAmount({ value }: { value: string }) {
+  return value.trim() ? (
+    <p className="text-2xl font-semibold tabular-nums">${value}</p>
+  ) : (
+    <p className="text-muted-foreground text-sm">Sin tarifa registrada para esta ruta y unidad.</p>
   );
 }
