@@ -105,3 +105,43 @@ export function monthLabel(key: string): string {
 export function isMonthKey(value: unknown): value is string {
   return typeof value === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
+
+export interface PersonEvaluation {
+  department: string;
+  stars: number;
+}
+
+export interface DepartmentAverage {
+  department: string;
+  /** Promedio de las personas de ese departamento (a un decimal). */
+  stars: number;
+  count: number;
+}
+
+/**
+ * Promedio del mes: la automática (por sus embarques e incidencias) cuenta
+ * como una voz más junto al promedio de cada departamento; cada departamento
+ * vale lo mismo sin importar cuántas personas evaluaron. null si no hay nada.
+ */
+export function monthlyAverage(
+  autoStars: number | null,
+  evaluations: PersonEvaluation[],
+): { average: number | null; departments: DepartmentAverage[] } {
+  const groups = new Map<string, number[]>();
+  for (const e of evaluations) groups.set(e.department, [...(groups.get(e.department) ?? []), e.stars]);
+  const departments = [...groups.entries()]
+    .map(([department, list]) => ({
+      department,
+      stars: Math.round((list.reduce((a, b) => a + b, 0) / list.length) * 10) / 10,
+      count: list.length,
+    }))
+    .sort((a, b) => a.department.localeCompare(b.department, "es"));
+  const voices = [...(autoStars !== null ? [autoStars] : []), ...departments.map((d) => d.stars)];
+  const average = voices.length ? Math.round((voices.reduce((a, b) => a + b, 0) / voices.length) * 10) / 10 : null;
+  return { average, departments };
+}
+
+/** 4.4 → 4.5: para pintar estrellas en medias. */
+export function toHalfStars(value: number | null): number | null {
+  return value === null ? null : Math.min(5, Math.max(1, Math.round(value * 2) / 2));
+}

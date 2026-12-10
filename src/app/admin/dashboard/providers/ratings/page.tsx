@@ -15,6 +15,7 @@ import { StarInput, StarRating } from "@/components/ui/star-rating";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { MonthlyEvaluations, OverallCard, saveMonthEvaluation } from "@/components/dashboard/evaluations/evaluations-view";
 import type { CarrierEvaluations } from "@/lib/carrier-evaluation-server";
+import { MonthlyEvaluationBoard } from "@/components/dashboard/evaluations/monthly-evaluation-board";
 
 // ── Score bar ────────────────────────────────────────────────────────────────
 
@@ -311,6 +312,7 @@ export default function CarrierRatingsPage() {
   const [starFilter, setStarFilter] = useState("all");
   const [minShipments, setMinShipments] = useState("0");
   const [monthlyFor, setMonthlyFor] = useState<string | null>(null);
+  const [view, setView] = useState<"monthly" | "overall">("monthly");
 
   useEffect(() => {
     fetch("/api/admin/carriers/ratings")
@@ -358,11 +360,23 @@ export default function CarrierRatingsPage() {
         <div>
           <h1 className="page-heading">Evaluación de transportistas</h1>
           <p className="mt-0.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground sm:text-sm">
-            Puntualidad · Incidencias · Tasa de entrega
+            Cada mes, cada persona de JTP evalúa a los proveedores que movieron embarques
           </p>
         </div>
       </div>
 
+      <div className="inline-flex rounded-lg border p-1">
+        {([["monthly", "Evaluación mensual"], ["overall", "Calificación general"]] as const).map(([v, label]) => (
+          <Button key={v} size="sm" variant={view === v ? "default" : "ghost"} onClick={() => setView(v)}>
+            {label}
+          </Button>
+        ))}
+      </div>
+
+      {view === "monthly" ? (
+        <MonthlyEvaluationBoard />
+      ) : (
+      <>
       {/* Las métricas no se capturan: salen de los embarques de cada transportista. */}
       <div className="rounded-lg border bg-muted/30 p-4 text-sm">
         <p className="font-medium">Cómo se calcula</p>
@@ -473,6 +487,9 @@ export default function CarrierRatingsPage() {
             </div>
           )}
         </div>
+      )}
+
+      </>
       )}
 
       <MonthlySheet legalName={monthlyFor} onClose={() => setMonthlyFor(null)} />

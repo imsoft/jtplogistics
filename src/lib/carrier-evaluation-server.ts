@@ -5,16 +5,21 @@
  */
 
 import { prisma } from "@/lib/db";
-import { finalStars, monthLabel, scoreShipments, scoreToStars, shipmentMonth, type ScoreStats } from "@/lib/carrier-evaluation";
+import { finalStars, monthLabel, monthlyAverage, scoreShipments, scoreToStars, shipmentMonth, toHalfStars, type DepartmentAverage, type ScoreStats } from "@/lib/carrier-evaluation";
+import { departmentAveragesFor } from "@/lib/carrier-month-evaluations-server";
 
 export interface MonthEvaluation {
   month: string;
   label: string;
   stats: ScoreStats | null;
   autoStars: number | null;
+  /** Promedio de cada departamento de JTP en ese mes. */
+  departments: DepartmentAverage[];
+  /** Automática + departamentos, a un decimal. */
+  average: number | null;
   /** Ajuste de JTP para ese mes. */
   manualStars: number | null;
-  /** La que cuenta: el ajuste si lo hay; si no, la automática. */
+  /** La que cuenta: el ajuste si lo hay; si no, el promedio del mes (en medias). */
   stars: number | null;
   comment: string | null;
   ratedByName: string | null;
@@ -36,7 +41,7 @@ export interface CarrierEvaluations {
 /** Las evaluaciones de una razón social (sin distinguir mayúsculas), del mes más reciente al más viejo. */
 export async function evaluationsFor(legalName: string): Promise<CarrierEvaluations> {
   const name = legalName.trim();
-  const [shipments, manual, monthly] = await Promise.all([
+  const [shipments, manual, monthly, deptByMonth] = await Promise.all([
     prisma.shipment.findMany({
       where: { legalName: { equals: name, mode: "insensitive" } },
       select: { status: true, deliveryOutcome: true, incident: true, pickupDate: true, deliveryDate: true, createdAt: true },
@@ -46,6 +51,7 @@ export async function evaluationsFor(legalName: string): Promise<CarrierEvaluati
       where: { legalName: { equals: name, mode: "insensitive" } },
       include: { ratedBy: { select: { name: true } } },
     }),
+    departmentAveragesFor(name),
   ]);
 
   const byMonth = new Map<string, typeof shipments>();
@@ -54,19 +60,22 @@ export async function evaluationsFor(legalName: string): Promise<CarrierEvaluati
     byMonth.set(key, [...(byMonth.get(key) ?? []), s]);
   }
   const evalByMonth = new Map(monthly.map((m) => [m.month, m]));
-  const keys = [...new Set([...byMonth.keys(), ...evalByMonth.keys()])].sort().reverse();
+  const keys = [...new Set([...byMonth.keys(), ...evalByMonth.keys(), ...deptByMonth.keys()])].sort().reverse();
 
   const months: MonthEvaluation[] = keys.map((month) => {
     const stats = scoreShipments(byMonth.get(month) ?? []);
     const autoStars = stats ? scoreToStars(stats.overallScore) : null;
     const e = evalByMonth.get(month);
+    const { average, departments } = monthlyAverage(autoStars, deptByMonth.get(month) ?? []);
     return {
       month,
       label: monthLabel(month),
       stats,
       autoStars,
+      departments,
+      average,
       manualStars: e?.stars ?? null,
-      stars: finalStars(autoStars, e?.stars ?? null),
+      stars: finalStars(toHalfStars(average), e?.stars ?? null),
       comment: e?.comment ?? null,
       ratedByName: e?.ratedBy?.name ?? null,
       updatedAt: e?.updatedAt.toISOString() ?? null,

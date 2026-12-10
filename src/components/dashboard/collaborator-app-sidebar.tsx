@@ -36,6 +36,7 @@ import {
   Wrench,
   Clock,
   CalendarClock,
+  Star,
 } from "lucide-react";
 import { DashboardSidebar, type NavItem, type NavGroup } from "@/components/dashboard/dashboard-sidebar";
 
@@ -122,6 +123,8 @@ const allNavGroups: PermNavGroup[] = [
       { title: "Clientes", href: `${BASE}/clients`, icon: Users, permission: "canViewClients" },
       { title: "Prospección de clientes", href: `${BASE}/client-leads`, icon: Handshake, permission: "canViewClientLeads" },
       { title: "Proveedores", href: `${BASE}/providers`, icon: Building2, permission: "canViewProviders" },
+      // Todos evalúan: cada persona califica a los proveedores del mes.
+      { title: "Evaluación de transportistas", href: `${BASE}/provider-evaluations`, icon: Star },
       { title: "Prospección de proveedores", href: `${BASE}/prospects`, icon: Search, permission: "canViewProviderProspects" },
       { title: "Alta de proveedores", href: `${BASE}/provider-onboardings`, icon: ClipboardCheck, permission: "canViewProviderOnboardings" },
     ],

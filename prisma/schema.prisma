@@ -239,6 +239,7 @@ model User {
   notifications    Notification[]
   carrierManualRatings CarrierManualRating[] @relation("CarrierRatingRatedBy")
   monthlyEvaluationsRated CarrierMonthlyEvaluation[] @relation("CarrierEvaluationRatedBy")
+  carrierDepartmentEvaluations CarrierDepartmentEvaluation[]
   quotedAsProvider        QuoteProvider[] @relation("QuoteProviderCarrier")
   quoteProvidersAdded     QuoteProvider[] @relation("QuoteProviderAuthor")
   muralPosts       MuralPost[]    @relation("MuralPostAuthor")
@@ -789,6 +790,28 @@ model CarrierMonthlyEvaluation {
 
   @@unique([legalName, month])
   @@map("carrier_monthly_evaluations")
+}
+
+/// Evaluación de un proveedor en un mes hecha por una persona de JTP. El
+/// promedio del mes junta la automática con el promedio de cada departamento.
+model CarrierDepartmentEvaluation {
+  id         String   @id @default(cuid()) @map("id")
+  legalName  String   @map("legal_name")
+  /// "YYYY-MM"
+  month      String   @map("month")
+  userId     String   @map("user_id")
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Departamento de quien evaluó al momento de evaluar.
+  department String   @map("department")
+  /// 1 a 5 en medias.
+  stars      Float    @map("stars")
+  comment    String?  @map("comment")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  @@unique([legalName, month, userId])
+  @@index([month])
+  @@map("carrier_department_evaluations")
 }
 
 // ---- App: ideas (colaboradores + admins) ----
