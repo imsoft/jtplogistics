@@ -42,7 +42,8 @@ const NO_PERMS = Object.fromEntries(
  * panel (`apiBase` = /api/admin/carriers/:id/members); el proveedor los
  * consulta en el suyo (/api/carrier/members), sin poder cambiarlos.
  */
-export function CarrierMembersManager({ apiBase, mode }: { apiBase: string; mode: "admin" | "carrier" }) {
+/** mode "view": solo consulta, para el perfil del proveedor en JTP (se administra en Editar). */
+export function CarrierMembersManager({ apiBase, mode }: { apiBase: string; mode: "admin" | "carrier" | "view" }) {
   const canManage = mode === "admin";
   const [members, setMembers] = useState<Member[] | null>(null);
   const [name, setName] = useState("");
@@ -151,7 +152,7 @@ export function CarrierMembersManager({ apiBase, mode }: { apiBase: string; mode
 
   return (
     <div className="min-w-0 space-y-6">
-      {!canManage && (
+      {mode === "carrier" && (
         <p className="bg-muted/40 text-muted-foreground rounded-lg border px-3 py-2 text-sm">
           Los usuarios de tu empresa los administra JTP. Si necesitas dar de alta a alguien, cambiar sus permisos o quitarle
           el acceso, escríbenos por Mensajes.

@@ -58,7 +58,7 @@ type Editing =
  * Expediente de Carta Porte de un transportista: sus unidades y operadores.
  * El transportista lo ve sin `carrierId` (es el suyo); JTP lo ve pasando el id.
  */
-export function FleetManager({ carrierId, compact = false }: { carrierId?: string; compact?: boolean }) {
+export function FleetManager({ carrierId, compact = false, readOnly = false }: { carrierId?: string; compact?: boolean; /** Solo consulta (el perfil del proveedor en JTP). */ readOnly?: boolean }) {
   const [data, setData] = useState<FleetData | null>(null);
   const [failed, setFailed] = useState(false);
   const [editing, setEditing] = useState<Editing>(null);
@@ -101,7 +101,8 @@ export function FleetManager({ carrierId, compact = false }: { carrierId?: strin
     );
   }
 
-  const { canEdit, vehicles, operators, readiness } = data;
+  const { vehicles, operators, readiness } = data;
+  const canEdit = data.canEdit && !readOnly;
 
   return (
     <div className="min-w-0 space-y-4">

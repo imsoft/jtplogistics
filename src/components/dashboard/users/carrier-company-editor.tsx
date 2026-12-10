@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Building2, Mail, NotebookText, Phone, Plus, Trash2, UsersRound } from "lucide-react";
+import { Building2, Loader2, Mail, NotebookText, Phone, Plus, Trash2, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -47,7 +47,16 @@ const labelOptions = (list: string[], current: string) =>
  * domicilio, personas de contacto y notas de servicios. El proveedor solo los
  * captura al registrarse (decisión del cliente).
  */
-export function CarrierCompanyEditor({ carrierId, backHref }: { carrierId: string; backHref: string }) {
+export function CarrierCompanyEditor({
+  carrierId,
+  backHref,
+  embedded = false,
+}: {
+  carrierId: string;
+  backHref: string;
+  /** Dentro de la página de edición del proveedor: sin barra fija y sin salir al guardar. */
+  embedded?: boolean;
+}) {
   const router = useRouter();
   const confirm = useConfirm();
   const [loaded, setLoaded] = useState<Company | null>(null);
@@ -107,8 +116,11 @@ export function CarrierCompanyEditor({ carrierId, backHref }: { carrierId: strin
       const d = (await res.json().catch(() => ({}))) as { error?: string };
       if (!res.ok) throw new Error(d.error ?? "No se pudo guardar.");
       toast.success("Datos del proveedor guardados.");
-      router.push(backHref);
-      router.refresh();
+      if (embedded) router.refresh();
+      else {
+        router.push(backHref);
+        router.refresh();
+      }
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo guardar.");
     } finally {
@@ -208,7 +220,16 @@ export function CarrierCompanyEditor({ carrierId, backHref }: { carrierId: strin
         <Textarea id="cc-notes" rows={4} aria-label="Notas de servicios" value={form.notes} maxLength={5000} onChange={set("notes")} />
       </FormSection>
 
-      <FormActions sticky submitLabel="Guardar cambios" cancelHref={backHref} isSubmitting={saving} />
+      {embedded ? (
+        <div className="flex justify-end">
+          <Button type="submit" disabled={saving}>
+            {saving && <Loader2 className="size-4 animate-spin" />}
+            Guardar datos y contactos
+          </Button>
+        </div>
+      ) : (
+        <FormActions sticky submitLabel="Guardar cambios" cancelHref={backHref} isSubmitting={saving} />
+      )}
     </form>
   );
 }

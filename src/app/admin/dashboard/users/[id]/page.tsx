@@ -10,14 +10,10 @@ import { prisma } from "@/lib/db";
 import { requireAdminPage } from "@/lib/auth-server";
 import { USER_ROLE_LABELS } from "@/lib/constants/user-role";
 import { InfoRow } from "@/components/dashboard/users/info-row";
-import { ToggleCarrierPermissions } from "@/components/dashboard/users/toggle-carrier-permissions";
 import { ContactPersonsCards } from "@/components/dashboard/users/contact-persons-cards";
 import { groupContactsByPerson } from "@/lib/contacts";
-import { CarrierRouteUnlockRequests } from "@/components/dashboard/users/carrier-route-unlock-requests";
 import { CarrierRoutesManager } from "@/components/dashboard/users/carrier-routes-manager";
-import { CarrierRouteAdder } from "@/components/dashboard/users/carrier-route-adder";
 import { ProviderTariffButton } from "@/components/dashboard/providers/provider-tariff-button";
-import { DeleteUserButton } from "@/components/dashboard/users/delete-user-button";
 import type { UserRole } from "@/types/user.types";
 import { CarrierMembersManager } from "@/components/dashboard/users/carrier-members-manager";
 import { StarRating } from "@/components/ui/star-rating";
@@ -167,12 +163,13 @@ export default async function UserProfilePage({
           </div>
         </div>
         </div>
-        {isDeletable && (
-          <DeleteUserButton
-            userId={user.id}
-            userName={user.profile?.commercialName ?? user.name}
-            redirectTo={backHref}
-          />
+        {(isDeletable || (isCarrier && !user.parentCarrierId)) && (
+          <Button asChild className="shrink-0">
+            <Link href={`/admin/dashboard/users/${id}/edit`}>
+              <Pencil className="size-4" />
+              Editar
+            </Link>
+          </Button>
         )}
       </div>
 
@@ -201,20 +198,12 @@ export default async function UserProfilePage({
           </CardContent>
         </Card>
 
-        {/* Perfil: los datos de la empresa del proveedor los edita JTP. */}
+        {/* Perfil: solo consulta (se edita en Editar). */}
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
               Perfil
             </CardTitle>
-            {isCarrier && !user.parentCarrierId && (
-              <Button variant="outline" size="sm" asChild>
-                <Link href={`/admin/dashboard/users/${id}/company`}>
-                  <Pencil className="size-3.5" />
-                  Editar datos y contactos
-                </Link>
-              </Button>
-            )}
           </CardHeader>
           <CardContent className="px-4 pb-4">
             {user.profile ? (
@@ -251,22 +240,22 @@ export default async function UserProfilePage({
       {user.profile && <ContactPersonsCards persons={contactPersons} />}
 
       {isCarrier && !user.parentCarrierId && (
-        <CarrierPaymentDays carrierId={user.id} initial={user.carrierPaymentDays} canEdit />
+        <CarrierPaymentDays carrierId={user.id} initial={user.carrierPaymentDays} canEdit={false} />
       )}
 
       {/* Expediente de Carta Porte: unidades y operadores */}
       {isCarrier && !user.parentCarrierId && (
         <section className="space-y-2">
           <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Expediente de Carta Porte</h2>
-          <FleetManager carrierId={id} compact />
+          <FleetManager carrierId={id} compact readOnly />
         </section>
       )}
 
-      {/* Usuarios (colaboradores) del proveedor: los administra JTP. */}
+      {/* Usuarios del proveedor: aquí solo se consultan (se administran en Editar). */}
       {isCarrier && !user.parentCarrierId && (
         <section className="space-y-2">
           <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Usuarios del proveedor</h2>
-          <CarrierMembersManager apiBase={`/api/admin/carriers/${id}/members`} mode="admin" />
+          <CarrierMembersManager apiBase={`/api/admin/carriers/${id}/members`} mode="view" />
         </section>
       )}
 
@@ -304,26 +293,19 @@ export default async function UserProfilePage({
               />
             )}
           </CardHeader>
-          <CardContent className="px-4 pb-4 pt-0 space-y-3">
-            <CarrierRouteUnlockRequests
-              carrierId={user.id}
-              initialRequests={pendingUnlockRequests}
-            />
-            <ToggleCarrierPermissions
-              userId={user.id}
-              initialCanEditRoutes={user.canEditRoutes}
-              initialCanEditTarget={user.canEditTarget}
-              initialCanAddRoutes={user.canAddRoutes}
-            />
-            {!user.parentCarrierId && <CarrierRouteAdder carrierId={user.id} />}
-          </CardContent>
+          {pendingUnlockRequests.length > 0 && (
+            <CardContent className="px-4 pb-3 pt-0">
+              <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                {pendingUnlockRequests.length === 1 ? "Hay 1 solicitud" : `Hay ${pendingUnlockRequests.length} solicitudes`} de desbloqueo de rutas. Atiéndelas en{" "}
+                <Link href={`/admin/dashboard/users/${id}/edit`} className="font-medium underline">
+                  Editar
+                </Link>
+                .
+              </p>
+            </CardContent>
+          )}
           <CardContent className="px-0 pb-0">
-            {/* La llave cambia al agregar o cambiar rutas: así la tabla toma los datos nuevos. */}
-            <CarrierRoutesManager
-              key={carrierRoutes.map((r) => `${r.id}:${r.carrierTarget ?? ""}:${(r.prices ?? []).map((p) => `${p.year}=${p.target}`).join(",")}`).join("|")}
-              routes={carrierRoutes}
-              carrierId={user.id}
-            />
+            <CarrierRoutesManager routes={carrierRoutes} readOnly />
           </CardContent>
         </Card>
       )}
