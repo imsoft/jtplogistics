@@ -5,7 +5,8 @@ import { removeItem, useConfirm } from "@/components/ui/confirm-provider";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, CheckCircle2, ChevronLeft, Circle, FileText, Loader2, Receipt } from "lucide-react";
+import { Building2, Check, CheckCircle2, Circle, CircleDollarSign, FileText, Loader2, Package, Receipt, Truck } from "lucide-react";
+import { ProfileChip, ProfileHero, ProfileQuickFact, ProfileStat, ProfileStats } from "@/components/dashboard/profile/profile-ui";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +24,9 @@ import { KIND_SLUG, useBillingPerms } from "@/components/dashboard/billing/billi
 import type { FinanceShipmentDetail } from "@/types/finance.types";
 import type { PurchaseOrderData } from "./purchase-order-pdf";
 
+function shortDate(iso: string) {
+  return new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso).toLocaleDateString("es-MX", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+}
 function fmtDate(iso: string | null | undefined) {
   if (!iso) return null;
   // La fecha se guarda a medianoche UTC: en hora de México sería el día anterior.
@@ -117,28 +121,49 @@ export function FinanceDetailView({ panel, canMarkEvidence }: { panel: "admin" |
   if (error) return <p className="text-destructive py-6 text-sm">{error}</p>;
   if (!row) return <ResourceDetailSkeleton />;
 
-  const title = [row.eco, row.origin, row.destination].filter(Boolean).join(" – ") || "Embarque";
   const status = shipmentStatusDisplay(row.status, row.incident);
   const extras = row.extraCosts ?? [];
 
+  const profit = row.sale != null && row.cost != null ? row.sale - row.cost : null;
+  const margin = profit != null && row.sale ? Math.round((profit / row.sale) * 100) : null;
+
   return (
-    <div className="min-w-0 space-y-6">
-      <div className="flex min-w-0 items-center gap-2">
-        <Button variant="ghost" size="icon" asChild className="shrink-0">
-          <Link href={base} aria-label="Volver a finanzas">
-            <ChevronLeft className="size-4" />
-          </Link>
-        </Button>
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="page-heading truncate">{title}</h1>
-            <Badge variant="outline" className={`shrink-0 whitespace-nowrap border-0 text-xs font-medium ${status.badgeClass}`}>{status.label}</Badge>
-          </div>
-          <p className="text-muted-foreground mt-1 text-[10px] font-semibold uppercase tracking-wide sm:text-xs">
-            Las tarifas y los datos se editan en la tabla de embarques.
-          </p>
-        </div>
-      </div>
+    <div className="min-w-0 space-y-4 sm:space-y-5">
+      <ProfileHero
+        backHref={base}
+        backLabel="Volver a finanzas"
+        icon={CircleDollarSign}
+        title={row.eco || "Embarque"}
+        subtitle={[row.origin, row.destination].filter(Boolean).join(" → ") || undefined}
+        chips={
+          <>
+            <Badge variant="outline" className={`shrink-0 border-0 px-3 py-1 text-xs font-bold whitespace-nowrap ${status.badgeClass}`}>{status.label}</Badge>
+            {row.evidenceReceivedOn ? <ProfileChip tone="green">Evidencias recibidas</ProfileChip> : <ProfileChip tone="amber">Evidencias pendientes</ProfileChip>}
+            {row.financeIncident === "si" && <ProfileChip tone="red">Incidencia financiera</ProfileChip>}
+          </>
+        }
+        facts={
+          row.client || row.legalName || row.product ? (
+            <>
+              {row.client && <ProfileQuickFact icon={Building2}>{row.client}</ProfileQuickFact>}
+              {row.legalName && <ProfileQuickFact icon={Truck}>{row.legalName}</ProfileQuickFact>}
+              {row.product && <ProfileQuickFact icon={Package}>{row.product}</ProfileQuickFact>}
+            </>
+          ) : undefined
+        }
+      />
+      <p className="text-muted-foreground text-[10px] font-semibold tracking-wide sm:text-xs">Las tarifas y los datos se editan en la tabla de embarques.</p>
+
+      <ProfileStats>
+        <ProfileStat label="Venta" value={<span className="text-2xl">{money(row.sale) ?? "—"}</span>} hint={row.sale != null ? "Total al cliente" : "Sin tarifa de venta"} />
+        <ProfileStat label="Compra" value={<span className="text-2xl">{money(row.cost) ?? "—"}</span>} hint={row.cost != null ? "Total al transportista" : "Sin tarifa de compra"} />
+        <ProfileStat
+          label="Utilidad"
+          value={<span className={profit != null && profit < 0 ? "text-destructive text-2xl" : "text-2xl"}>{profit != null ? `${profit < 0 ? "-" : ""}$${formatMxn(Math.abs(profit))}` : "—"}</span>}
+          hint={margin != null ? `${margin} % de la venta` : "Faltan tarifas para calcularla"}
+        />
+        <ProfileStat label="Entrega" value={<span className="text-2xl">{row.deliveryDate ? shortDate(row.deliveryDate) : "—"}</span>} hint={row.pickupDate ? `Recolección: ${shortDate(row.pickupDate)}` : undefined} />
+      </ProfileStats>
 
       {/* Evidencias de entrega */}
       <Card className={row.evidenceReceivedOn ? "border-green-300" : ""}>

@@ -3,10 +3,9 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ChevronLeft, Pencil } from "lucide-react";
+import { Mail, Pencil, Smartphone, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { InfoRow } from "@/components/dashboard/users/info-row";
+import { ProfileChip, ProfileColumns, ProfileField, ProfileHero, ProfileQuickFact, ProfileSection } from "@/components/dashboard/profile/profile-ui";
 import { SecretRow } from "@/components/dashboard/users/secret-row";
 import { useCollaboratorPermissions } from "@/hooks/use-collaborator-permissions";
 import { formatPhone, formatIMEI } from "@/lib/utils";
@@ -50,54 +49,66 @@ export default function CollaboratorPhoneProfilePage() {
   if (error || !phone) return <p className="text-destructive py-6 text-sm">{error ?? "No encontrado"}</p>;
 
   return (
-    <div className="min-w-0 space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2 min-w-0">
-          <Button variant="ghost" size="icon" asChild className="shrink-0">
-            <Link href={backHref} aria-label="Volver al colaborador">
-              <ChevronLeft className="size-4" />
-            </Link>
-          </Button>
-          <div className="min-w-0">
-            <h1 className="page-heading truncate">{phone.name}</h1>
-            {phone.phoneNumber && (
-              <p className="text-muted-foreground text-xs sm:text-sm truncate">{formatPhone(phone.phoneNumber)}</p>
-            )}
-          </div>
-        </div>
-        {permissions?.canUpdatePhones && (
-          <Button asChild variant="outline" size="sm" className="w-full shrink-0 sm:w-fit">
-            <Link href={`/collaborator/dashboard/phones/${phoneId}/edit`}>
-              <Pencil className="size-4" />
-              Editar
-            </Link>
-          </Button>
-        )}
-      </div>
+    <div className="min-w-0 space-y-4 sm:space-y-5">
+      <ProfileHero
+        backHref={backHref}
+        backLabel="Volver al colaborador"
+        icon={Smartphone}
+        title={phone.name}
+        subtitle={phone.phoneNumber ? formatPhone(phone.phoneNumber) : undefined}
+        chips={
+          <>
+            <ProfileChip>Celular</ProfileChip>
+            {phone.assignedTo ? <ProfileChip tone="green">Asignado</ProfileChip> : <ProfileChip tone="gray">Sin asignar</ProfileChip>}
+          </>
+        }
+        actions={
+          permissions?.canUpdatePhones ? (
+            <Button asChild>
+              <Link href={`/collaborator/dashboard/phones/${phoneId}/edit`}>
+                <Pencil className="size-4" />
+                Editar
+              </Link>
+            </Button>
+          ) : undefined
+        }
+        facts={
+          phone.assignedTo || phone.emailAccount ? (
+            <>
+              {phone.assignedTo && <ProfileQuickFact icon={User}>{phone.assignedTo.name}</ProfileQuickFact>}
+              {phone.emailAccount && (
+                <ProfileQuickFact icon={Mail} isEmail>
+                  {phone.emailAccount.email}
+                </ProfileQuickFact>
+              )}
+            </>
+          ) : undefined
+        }
+      />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              Información
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            <InfoRow label="Nombre" value={phone.name} />
-            <InfoRow label="Número" value={phone.phoneNumber ? formatPhone(phone.phoneNumber) : null} />
-            <SecretRow type="phone" resourceId={phone.id} hasPassword={phone.hasPassword} />
-            <InfoRow label="IMEI" value={phone.imei ? formatIMEI(phone.imei) : null} />
-            <InfoRow label="Asignado a" value={phone.assignedTo?.name ?? null} />
-            <InfoRow label="Cuenta de correo" value={phone.emailAccount?.email ?? null} isEmail />
-            <InfoRow
-              label="Registro"
-              value={new Date(phone.createdAt).toLocaleDateString("es-MX", {
-                year: "numeric", month: "long", day: "numeric",
-              })}
-            />
-          </CardContent>
-        </Card>
-      </div>
+      <ProfileColumns
+        main={
+          <ProfileSection title="Equipo">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <ProfileField label="Nombre" value={phone.name} />
+              <ProfileField label="Número" value={phone.phoneNumber ? formatPhone(phone.phoneNumber) : null} copy={phone.phoneNumber} />
+              <ProfileField label="IMEI" value={phone.imei ? formatIMEI(phone.imei) : null} copy={phone.imei} />
+              <ProfileField label="Registro" value={new Date(phone.createdAt).toLocaleDateString("es-MX", { year: "numeric", month: "short", day: "numeric" })} />
+            </div>
+          </ProfileSection>
+        }
+        side={
+          <>
+            <ProfileSection title="Asignación">
+              <ProfileField label="Asignado a" value={phone.assignedTo?.name ?? null} />
+              <ProfileField label="Cuenta de correo" value={phone.emailAccount?.email ?? null} copy={phone.emailAccount?.email} isEmail />
+            </ProfileSection>
+            <ProfileSection title="Acceso">
+              <SecretRow type="phone" resourceId={phone.id} hasPassword={phone.hasPassword} />
+            </ProfileSection>
+          </>
+        }
+      />
     </div>
   );
 }

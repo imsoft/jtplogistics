@@ -2,11 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
-import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { InfoRow } from "@/components/dashboard/users/info-row";
+import { Mail } from "lucide-react";
+import { ProfileChip, ProfileColumns, ProfileField, ProfileHero, ProfileSection } from "@/components/dashboard/profile/profile-ui";
 import { Badge } from "@/components/ui/badge";
 import type { EmailAccount } from "@/types/resources.types";
 import { ResourceDetailSkeleton } from "@/components/ui/skeletons";
@@ -59,56 +56,48 @@ export default function CollaboratorEmailProfilePage() {
   if (error || !account) return <p className="text-destructive py-6 text-sm">{error ?? "No encontrado"}</p>;
 
   return (
-    <div className="min-w-0 space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2 min-w-0">
-          <Button variant="ghost" size="icon" asChild className="shrink-0">
-            <Link href={backHref} aria-label="Volver al colaborador">
-              <ChevronLeft className="size-4" />
-            </Link>
-          </Button>
-          <div className="min-w-0">
-            <h1 className="page-heading truncate text-email">{account.email}</h1>
-            <p className="text-muted-foreground text-xs sm:text-sm truncate">{emailTypeLabel(account.type)}</p>
-          </div>
-        </div>
-      </div>
+    <div className="min-w-0 space-y-4 sm:space-y-5">
+      <ProfileHero
+        backHref={backHref}
+        backLabel="Volver al colaborador"
+        icon={Mail}
+        title={<span className="text-email">{account.email}</span>}
+        chips={
+          <>
+            <ProfileChip>{emailTypeLabel(account.type)}</ProfileChip>
+            {account.assignees.length > 0 ? (
+              <ProfileChip tone="green">{account.assignees.length === 1 ? "1 persona asignada" : `${account.assignees.length} personas asignadas`}</ProfileChip>
+            ) : (
+              <ProfileChip tone="gray">Sin asignar</ProfileChip>
+            )}
+          </>
+        }
+      />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              Información
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            <InfoRow label="Correo" value={account.email} isEmail />
-            <InfoRow label="Tipo" value={emailTypeLabel(account.type)} />
-            <InfoRow
-              label="Asignados"
-              value={
-                account.assignees.length > 0 ? (
-                  <span className="flex flex-wrap gap-1.5">
-                    {account.assignees.map((a) => (
-                      <Badge key={a.id} variant="secondary" className="font-normal">
-                        {a.name}
-                      </Badge>
-                    ))}
-                  </span>
-                ) : (
-                  "Sin asignar"
-                )
-              }
-            />
-            <InfoRow
-              label="Registro"
-              value={new Date(account.createdAt).toLocaleDateString("es-MX", {
-                year: "numeric", month: "long", day: "numeric",
-              })}
-            />
-          </CardContent>
-        </Card>
-      </div>
+      <ProfileColumns
+        main={
+          <ProfileSection title="Personas asignadas">
+            {account.assignees.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {account.assignees.map((a) => (
+                  <Badge key={a.id} variant="secondary" className="px-3 py-1 text-sm font-medium">
+                    {a.name}
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm">Esta cuenta no está asignada a nadie.</p>
+            )}
+          </ProfileSection>
+        }
+        side={
+          <ProfileSection title="Cuenta">
+            <ProfileField label="Correo" value={account.email} copy={account.email} isEmail />
+            <ProfileField label="Tipo" value={emailTypeLabel(account.type)} />
+            <ProfileField label="Registro" value={new Date(account.createdAt).toLocaleDateString("es-MX", { year: "numeric", month: "short", day: "numeric" })} />
+          </ProfileSection>
+        }
+      />
     </div>
   );
 }

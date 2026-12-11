@@ -3,10 +3,9 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { ChevronLeft, Pencil } from "lucide-react";
+import { Laptop as LaptopIcon, Mail, Pencil, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { InfoRow } from "@/components/dashboard/users/info-row";
+import { ProfileChip, ProfileColumns, ProfileField, ProfileHero, ProfileQuickFact, ProfileSection } from "@/components/dashboard/profile/profile-ui";
 import { SecretRow } from "@/components/dashboard/users/secret-row";
 import { useCollaboratorPermissions } from "@/hooks/use-collaborator-permissions";
 import type { Laptop } from "@/types/resources.types";
@@ -47,59 +46,75 @@ export default function CollaboratorLaptopProfilePage() {
   if (error || !laptop) return <p className="text-destructive py-6 text-sm">{error ?? "No encontrado"}</p>;
 
   return (
-    <div className="min-w-0 space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2 min-w-0">
-          <Button variant="ghost" size="icon" asChild className="shrink-0">
-            <Link href={backHref} aria-label="Volver al colaborador">
-              <ChevronLeft className="size-4" />
-            </Link>
-          </Button>
-          <div className="min-w-0">
-            <h1 className="page-heading truncate">{laptop.name}</h1>
-            {laptop.serialNumber && (
-              <p className="text-muted-foreground text-xs sm:text-sm truncate">{laptop.serialNumber}</p>
-            )}
-          </div>
-        </div>
-        {permissions?.canUpdateLaptops && (
-          <Button asChild variant="outline" size="sm" className="w-full shrink-0 sm:w-fit">
-            <Link href={`/collaborator/dashboard/laptops/${laptopId}/edit`}>
-              <Pencil className="size-4" />
-              Editar
-            </Link>
-          </Button>
-        )}
-      </div>
+    <div className="min-w-0 space-y-4 sm:space-y-5">
+      <ProfileHero
+        backHref={backHref}
+        backLabel="Volver al colaborador"
+        icon={LaptopIcon}
+        title={laptop.name}
+        subtitle={[laptop.brand, laptop.model].filter(Boolean).join(" · ") || undefined}
+        chips={
+          <>
+            <ProfileChip>{laptop.equipmentType || "Laptop"}</ProfileChip>
+            {laptop.assignedTo ? <ProfileChip tone="green">Asignada</ProfileChip> : <ProfileChip tone="gray">Sin asignar</ProfileChip>}
+          </>
+        }
+        actions={
+          permissions?.canUpdateLaptops ? (
+            <Button asChild>
+              <Link href={`/collaborator/dashboard/laptops/${laptopId}/edit`}>
+                <Pencil className="size-4" />
+                Editar
+              </Link>
+            </Button>
+          ) : undefined
+        }
+        facts={
+          laptop.assignedTo || laptop.emailAccount ? (
+            <>
+              {laptop.assignedTo && <ProfileQuickFact icon={User}>{laptop.assignedTo.name}</ProfileQuickFact>}
+              {laptop.emailAccount && (
+                <ProfileQuickFact icon={Mail} isEmail>
+                  {laptop.emailAccount.email}
+                </ProfileQuickFact>
+              )}
+            </>
+          ) : undefined
+        }
+      />
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              Información
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            <InfoRow label="Nombre" value={laptop.name} />
-            <InfoRow label="Tipo de equipo" value={laptop.equipmentType} />
-            <InfoRow label="Marca" value={laptop.brand} />
-            <InfoRow label="Modelo" value={laptop.model} />
-            <InfoRow label="No. de serie" value={laptop.serialNumber} />
-            <SecretRow type="laptop" resourceId={laptop.id} hasPassword={laptop.hasPassword} />
-            <InfoRow label="Estado general" value={laptop.generalState} />
-            <InfoRow label="Accesorios" value={laptop.accessories} />
-            <InfoRow label="Software" value={laptop.software} />
-            <InfoRow label="Asignado a" value={laptop.assignedTo?.name ?? null} />
-            <InfoRow label="Cuenta de correo" value={laptop.emailAccount?.email ?? null} isEmail />
-            <InfoRow
-              label="Registro"
-              value={new Date(laptop.createdAt).toLocaleDateString("es-MX", {
-                year: "numeric", month: "long", day: "numeric",
-              })}
-            />
-          </CardContent>
-        </Card>
-      </div>
+      <ProfileColumns
+        main={
+          <>
+            <ProfileSection title="Equipo">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <ProfileField label="Nombre" value={laptop.name} />
+                <ProfileField label="Tipo de equipo" value={laptop.equipmentType} />
+                <ProfileField label="Marca" value={laptop.brand} />
+                <ProfileField label="Modelo" value={laptop.model} />
+                <ProfileField label="No. de serie" value={laptop.serialNumber} copy={laptop.serialNumber} />
+                <ProfileField label="Estado general" value={laptop.generalState} />
+              </div>
+            </ProfileSection>
+            <ProfileSection title="Accesorios y software">
+              <ProfileField label="Accesorios" value={laptop.accessories ? <span className="font-medium whitespace-pre-wrap">{laptop.accessories}</span> : null} />
+              <ProfileField label="Software" value={laptop.software ? <span className="font-medium whitespace-pre-wrap">{laptop.software}</span> : null} />
+            </ProfileSection>
+          </>
+        }
+        side={
+          <>
+            <ProfileSection title="Asignación">
+              <ProfileField label="Asignado a" value={laptop.assignedTo?.name ?? null} />
+              <ProfileField label="Cuenta de correo" value={laptop.emailAccount?.email ?? null} copy={laptop.emailAccount?.email} isEmail />
+              <ProfileField label="Registro" value={new Date(laptop.createdAt).toLocaleDateString("es-MX", { year: "numeric", month: "short", day: "numeric" })} />
+            </ProfileSection>
+            <ProfileSection title="Acceso">
+              <SecretRow type="laptop" resourceId={laptop.id} hasPassword={laptop.hasPassword} />
+            </ProfileSection>
+          </>
+        }
+      />
     </div>
   );
 }

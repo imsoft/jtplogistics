@@ -4,13 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ChevronLeft, HandCoins, Loader2, Pencil, Trash2, Ban, RotateCcw } from "lucide-react";
+import { HandCoins, Loader2, Pencil, Receipt, Trash2, Ban, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FormSkeleton, ResourceDetailSkeleton } from "@/components/ui/skeletons";
-import { InfoRow } from "@/components/dashboard/users/info-row";
+import { ProfileField, ProfileHero, ProfileSection, ProfileStat, ProfileStats } from "@/components/dashboard/profile/profile-ui";
 import { ResourceNewPage } from "@/components/dashboard/resources/resource-new-page";
 import { ResourceEditHeader } from "@/components/dashboard/resources/resource-edit-header";
 import { useResourceCreate } from "@/hooks/use-resource-create";
@@ -165,24 +165,16 @@ export function DocumentDetailView({
       : null;
 
   return (
-    <div className="min-w-0 space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-2">
-          <Button variant="ghost" size="icon" asChild className="shrink-0">
-            <Link href={basePath} aria-label="Volver">
-              <ChevronLeft className="size-4" />
-            </Link>
-          </Button>
-          <div className="min-w-0">
-            <h1 className="page-heading truncate">{doc.draft ? "Borrador" : `Factura ${folioLabel(doc)}`}</h1>
-            <div className="mt-1 flex flex-wrap items-center gap-2">
-              <StatusBadge status={doc.status} />
-              <span className="text-muted-foreground truncate text-sm">{doc.partyName}</span>
-            </div>
-          </div>
-        </div>
-        {canUpdate && (
-          <div className="flex shrink-0 flex-wrap gap-2">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
+      <ProfileHero
+        backHref={basePath}
+        icon={Receipt}
+        title={doc.draft ? "Borrador" : `Factura ${folioLabel(doc)}`}
+        subtitle={doc.partyName}
+        chips={<StatusBadge status={doc.status} />}
+        actions={
+          canUpdate ? (
+            <>
             {!cancelled && doc.balance > 0 && (
               <Button onClick={() => setPaying(true)}>
                 <HandCoins className="size-4" />
@@ -208,9 +200,10 @@ export function DocumentDetailView({
                 {doc.draft ? (doc.kind === "receivable" ? "Registrar factura emitida" : "Registrar factura recibida") : "Editar"}
               </Link>
             </Button>
-          </div>
-        )}
-      </div>
+            </>
+          ) : undefined
+        }
+      />
 
       {doc.draft && !cancelled && (
         <div className="rounded-lg border border-primary/40 bg-primary/5 p-4 text-sm">
@@ -223,22 +216,34 @@ export function DocumentDetailView({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Datos de la factura</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            <InfoRow label={labels.party} value={doc.partyName} />
-            <InfoRow label="RFC" value={doc.partyRfc} />
-            <InfoRow label="Folio fiscal (UUID)" value={doc.uuid} />
-            <InfoRow label="Fecha" value={shortDay(doc.issueDate)} />
-            <InfoRow label="Vence" value={shortDay(doc.dueDate)} />
-            <InfoRow label="Método de pago" value={doc.paymentMethod === "PUE" ? "PUE · Una sola exhibición" : "PPD · Parcialidades o diferido"} />
-            <InfoRow label="Concepto" value={doc.concept} />
-            <InfoRow label="Referencia" value={doc.reference} />
+      <ProfileStats>
+        <ProfileStat label="Total" value={<span className="text-2xl">{money(doc.total, doc.currency)}</span>} hint={`Subtotal ${money(doc.subtotal, doc.currency)}`} />
+        <ProfileStat
+          label={doc.kind === "receivable" ? "Cobrado" : "Pagado"}
+          value={<span className="text-2xl">{doc.draft ? "—" : money(doc.paid, doc.currency)}</span>}
+          hint={doc.draft ? "Aún es borrador" : doc.payments.length === 1 ? "1 movimiento" : `${doc.payments.length} movimientos`}
+        />
+        <ProfileStat
+          label="Saldo"
+          value={<span className="text-2xl">{doc.draft ? "—" : money(doc.balance, doc.currency)}</span>}
+          hint={doc.draft ? "No cuenta hasta registrarla" : doc.balance > 0 ? (doc.kind === "receivable" ? "Por cobrar" : "Por pagar") : "Liquidada"}
+        />
+        <ProfileStat label="Vence" value={<span className="text-2xl">{shortDay(doc.dueDate) || "—"}</span>} hint={`Emitida el ${shortDay(doc.issueDate)}`} />
+      </ProfileStats>
+
+      <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <ProfileSection title="Datos de la factura">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <ProfileField label={labels.party} value={doc.partyName} />
+            <ProfileField label="RFC" value={doc.partyRfc} copy={doc.partyRfc} />
+            <ProfileField label="Folio fiscal (UUID)" value={doc.uuid} copy={doc.uuid} />
+            <ProfileField label="Fecha" value={shortDay(doc.issueDate)} />
+            <ProfileField label="Vence" value={shortDay(doc.dueDate)} />
+            <ProfileField label="Método de pago" value={doc.paymentMethod === "PUE" ? "PUE · Una sola exhibición" : "PPD · Parcialidades o diferido"} />
+            <ProfileField label="Concepto" value={doc.concept} />
+            <ProfileField label="Referencia" value={doc.reference} />
             {doc.shipmentId && (
-              <InfoRow
+              <ProfileField
                 label="Embarque"
                 value={
                   shipmentsHref ? (
@@ -251,35 +256,30 @@ export function DocumentDetailView({
                 }
               />
             )}
-            <InfoRow
+            <ProfileField
               label="Origen"
               value={doc.source === "alegra" ? "Capturada desde Alegra" : doc.source === "shipment" ? "Armada desde el embarque" : "Capturada en la plataforma"}
             />
-            {cancelled && <InfoRow label="Motivo de cancelación" value={doc.cancelReason} />}
-            {doc.notes && <InfoRow label="Notas" value={doc.notes} />}
-          </CardContent>
-        </Card>
+            {cancelled && <ProfileField label="Motivo de cancelación" value={doc.cancelReason} />}
+            {doc.notes && <ProfileField label="Notas" value={doc.notes} />}
+          </div>
+        </ProfileSection>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base">Importes</CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            <InfoRow label="Subtotal" value={money(doc.subtotal, doc.currency)} />
-            <InfoRow label={`IVA ${Math.round(doc.ivaRate * 100)} %`} value={money(doc.iva, doc.currency)} />
-            {doc.ivaWithheld > 0 && <InfoRow label="Retención de IVA" value={`-${money(doc.ivaWithheld, doc.currency)}`} />}
-            {doc.isrWithheld > 0 && <InfoRow label="Retención de ISR" value={`-${money(doc.isrWithheld, doc.currency)}`} />}
-            <InfoRow label="Total" value={money(doc.total, doc.currency)} />
-            {doc.currency === "USD" && <InfoRow label="Tipo de cambio" value={`${doc.exchangeRate} pesos por dólar`} />}
+        <ProfileSection title="Importes">
+            <ProfileField label="Subtotal" value={money(doc.subtotal, doc.currency)} />
+            <ProfileField label={`IVA ${Math.round(doc.ivaRate * 100)} %`} value={money(doc.iva, doc.currency)} />
+            {doc.ivaWithheld > 0 && <ProfileField label="Retención de IVA" value={`-${money(doc.ivaWithheld, doc.currency)}`} />}
+            {doc.isrWithheld > 0 && <ProfileField label="Retención de ISR" value={`-${money(doc.isrWithheld, doc.currency)}`} />}
+            <ProfileField label="Total" value={<b>{money(doc.total, doc.currency)}</b>} />
+            {doc.currency === "USD" && <ProfileField label="Tipo de cambio" value={`${doc.exchangeRate} pesos por dólar`} />}
             {!doc.draft && (
               <>
-                <InfoRow label={doc.kind === "receivable" ? "Cobrado" : "Pagado"} value={money(doc.paid, doc.currency)} />
-                {doc.credited > 0 && <InfoRow label="Notas de crédito" value={`-${money(doc.credited, doc.currency)}`} />}
-                <InfoRow label="Saldo" value={money(doc.balance, doc.currency)} />
+                <ProfileField label={doc.kind === "receivable" ? "Cobrado" : "Pagado"} value={money(doc.paid, doc.currency)} />
+                {doc.credited > 0 && <ProfileField label="Notas de crédito" value={`-${money(doc.credited, doc.currency)}`} />}
+                <ProfileField label="Saldo" value={money(doc.balance, doc.currency)} />
               </>
             )}
-          </CardContent>
-        </Card>
+        </ProfileSection>
       </div>
 
       <CreditNotesCard doc={doc} canUpdate={canUpdate} canDelete={canDelete} onChanged={load} />
