@@ -47,6 +47,7 @@ export function ProfileHero({
   backLabel = "Volver",
   initials,
   image,
+  icon: Icon,
   title,
   subtitle,
   chips,
@@ -55,7 +56,9 @@ export function ProfileHero({
 }: {
   backHref: string;
   backLabel?: string;
-  initials: string;
+  initials?: string;
+  /** Ícono en lugar de iniciales (embarques, documentos). */
+  icon?: React.ElementType;
   /** Foto o logotipo; sin ella se muestran las iniciales. */
   image?: string | null;
   title: React.ReactNode;
@@ -77,7 +80,7 @@ export function ProfileHero({
           <img src={image} alt="" className="size-16 shrink-0 rounded-2xl object-cover sm:size-[4.75rem]" />
         ) : (
           <div className="bg-primary text-primary-foreground flex size-16 shrink-0 items-center justify-center rounded-2xl text-xl font-bold sm:size-[4.75rem] sm:text-2xl">
-            {initials}
+            {Icon ? <Icon className="size-7 sm:size-8" aria-hidden /> : initials}
           </div>
         )}
         <div className="min-w-0 flex-[1_1_16rem] space-y-2">
