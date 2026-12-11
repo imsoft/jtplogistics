@@ -2,15 +2,12 @@
 
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { safeBackHref } from "@/lib/safe-back-href";
-import Link from "next/link";
 import { FleetManager } from "@/components/dashboard/fleet/fleet-manager";
 import { CarrierPaymentDays } from "@/components/dashboard/users/carrier-payment-days";
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, Lock } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { InfoRow } from "@/components/dashboard/users/info-row";
+import { Lock, Mail, MapPin, Phone } from "lucide-react";
+import { ProfileChip, ProfileColumns, ProfileField, ProfileHero, ProfileQuickFact, ProfileSection } from "@/components/dashboard/profile/profile-ui";
+import { formatPhone } from "@/lib/utils";
 import { ContactPersonsCards } from "@/components/dashboard/users/contact-persons-cards";
 import { CarrierRoutesManager } from "@/components/dashboard/users/carrier-routes-manager";
 import { ProviderTariffButton } from "@/components/dashboard/providers/provider-tariff-button";
@@ -160,158 +157,122 @@ export default function ProviderDetailPage() {
       unitType: cr.unitType,
     }));
 
+  const displayName = provider.profile?.commercialName ?? provider.name;
+  const day = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { year: "numeric", month: "short", day: "numeric" });
+  const mainPhone = contacts.find((c) => c.type === "phone")?.value ?? null;
+
   return (
-    <div className="min-w-0 space-y-6">
-      {/* Header */}
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <Button variant="ghost" size="icon" asChild className="shrink-0">
-            <Link href={backHref} aria-label="Volver">
-              <ChevronLeft className="size-4" />
-            </Link>
-          </Button>
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="bg-primary text-primary-foreground flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold">
-              {initials(provider.name)}
-            </div>
-            <div className="min-w-0">
-              <h1 className="page-heading truncate">
-                {provider.profile?.commercialName ?? provider.name}
-              </h1>
-              {provider.profile?.commercialName && (
-                <p className="truncate text-sm font-medium text-foreground/70">
-                  {provider.name}
-                </p>
-              )}
-              <p className="text-muted-foreground truncate text-xs sm:text-sm text-email">
-                {provider.email}
-              </p>
-            </div>
-          </div>
-        </div>
-        {canDelete ? (
-          <DeleteUserButton
-            userId={provider.id}
-            userName={provider.profile?.commercialName ?? provider.name}
-            redirectTo={backHref}
-          />
-        ) : !canManage ? (
-          <Badge variant="outline" className="shrink-0">
-            <Lock className="size-3 mr-1" />
-            Solo lectura
-          </Badge>
-        ) : null}
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        {/* Cuenta */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              Cuenta
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            <InfoRow label="Rol" value={USER_ROLE_LABELS[provider.role as UserRole]} />
-            <InfoRow
-              label="Registro"
-              value={new Date(provider.createdAt).toLocaleDateString("es-MX", {
-                year: "numeric", month: "long", day: "numeric",
-              })}
-            />
-            <InfoRow
-              label="Última actualización"
-              value={new Date(provider.updatedAt).toLocaleDateString("es-MX", {
-                year: "numeric", month: "long", day: "numeric",
-              })}
-            />
-          </CardContent>
-        </Card>
-
-        {/* Perfil */}
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-              Perfil
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-4 pb-4">
-            {provider.profile ? (
-              <>
-                <InfoRow label="Nombre comercial" value={provider.profile.commercialName} />
-                <InfoRow label="Razón social"     value={provider.profile.legalName} />
-                <InfoRow label="RFC"              value={provider.profile.rfc} />
-                <InfoRow label="Dirección"        value={provider.profile.address} />
-              </>
-            ) : (
-              <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm">
-                Este proveedor no tiene perfil registrado.
-              </p>
+    <div className="min-w-0 space-y-4 sm:space-y-5">
+      <ProfileHero
+        backHref={backHref}
+        initials={initials(displayName)}
+        title={displayName}
+        subtitle={provider.profile?.legalName && provider.profile.legalName !== displayName ? provider.profile.legalName : provider.profile?.commercialName ? provider.name : undefined}
+        chips={
+          <>
+            <ProfileChip>{USER_ROLE_LABELS[provider.role as UserRole]}</ProfileChip>
+            {pendingUnlockRequests.length > 0 && (
+              <ProfileChip tone="amber">
+                {pendingUnlockRequests.length === 1 ? "1 solicitud de desbloqueo" : `${pendingUnlockRequests.length} solicitudes de desbloqueo`}
+              </ProfileChip>
             )}
-          </CardContent>
-        </Card>
-      </div>
+            {!canManage && !canDelete && (
+              <ProfileChip tone="gray">
+                <Lock className="mr-1 inline size-3" aria-hidden />
+                Solo lectura
+              </ProfileChip>
+            )}
+          </>
+        }
+        actions={
+          <>
+            {provider.carrierRoutes.length > 0 && (
+              <ProviderTariffButton
+                legalName={provider.profile?.legalName || provider.name}
+                contact={tariffContact}
+                email={tariffEmail}
+                phone={tariffPhone}
+                routes={provider.carrierRoutes}
+                unitTypes={unitTypes}
+              />
+            )}
+            {canDelete && <DeleteUserButton userId={provider.id} userName={displayName} redirectTo={backHref} />}
+          </>
+        }
+        facts={
+          <>
+            {mainPhone && (
+              <ProfileQuickFact icon={Phone} href={`tel:${mainPhone.replace(/[^\d+]/g, "")}`}>
+                {formatPhone(mainPhone)}
+              </ProfileQuickFact>
+            )}
+            <ProfileQuickFact icon={Mail} href={`mailto:${provider.email}`} isEmail>
+              {provider.email}
+            </ProfileQuickFact>
+            {provider.profile?.address && <ProfileQuickFact icon={MapPin}>{provider.profile.address}</ProfileQuickFact>}
+          </>
+        }
+      />
 
-      {/* Contactos agrupados por persona */}
-      {provider.profile && <ContactPersonsCards persons={contactPersons} />}
+      <ProfileColumns
+        main={
+          <>
+            {/* Contactos agrupados por persona */}
+            {provider.profile && <ContactPersonsCards persons={contactPersons} />}
 
-      <CarrierPaymentDays carrierId={provider.id} initial={provider.carrierPaymentDays ?? null} canEdit={canManage} />
+            {/* Expediente de Carta Porte: unidades y operadores */}
+            <ProfileSection title="Expediente de Carta Porte">
+              <FleetManager carrierId={provider.id} compact />
+            </ProfileSection>
 
-      {/* Expediente de Carta Porte: unidades y operadores */}
-      <section className="space-y-2">
-        <h2 className="text-muted-foreground text-sm font-semibold tracking-wider uppercase">Expediente de Carta Porte</h2>
-        <FleetManager carrierId={provider.id} compact />
-      </section>
+            {/* Rutas seleccionadas. Al final: es la lista más larga. */}
+            <ProfileSection title={`Rutas seleccionadas (${provider.carrierRoutes.length})`} flush>
+              {canManage && (
+                <div className="space-y-3 px-4 pb-4 sm:px-6">
+                  <CarrierRouteUnlockRequests carrierId={provider.id} initialRequests={pendingUnlockRequests} />
+                  <ToggleCarrierPermissions
+                    userId={provider.id}
+                    initialCanEditRoutes={provider.canEditRoutes}
+                    initialCanEditTarget={provider.canEditTarget}
+                    initialCanAddRoutes={provider.canAddRoutes}
+                  />
+                </div>
+              )}
+              <CarrierRoutesManager routes={provider.carrierRoutes} readOnly={!canManage} />
+            </ProfileSection>
+          </>
+        }
+        side={
+          <>
+            <ProfileSection title="Datos fiscales">
+              {provider.profile ? (
+                <>
+                  <ProfileField label="Nombre comercial" value={provider.profile.commercialName} />
+                  <ProfileField label="Razón social" value={provider.profile.legalName} />
+                  <ProfileField label="RFC" value={provider.profile.rfc} copy={provider.profile.rfc} />
+                  <ProfileField label="Dirección" value={provider.profile.address} />
+                </>
+              ) : (
+                <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm">Este proveedor no tiene perfil registrado.</p>
+              )}
+            </ProfileSection>
 
-      {/* Notas del transportista */}
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-            Notas del transportista
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-4 pb-4">
-          <pre className="whitespace-pre-wrap font-sans text-sm text-foreground">
-            {provider.carrierNotes ?? "- Estadías\n- Reparto"}
-          </pre>
-        </CardContent>
-      </Card>
+            <CarrierPaymentDays carrierId={provider.id} initial={provider.carrierPaymentDays ?? null} canEdit={canManage} />
 
-      {/* Rutas seleccionadas */}
-      <Card>
-        <CardHeader className="flex flex-col gap-3 pb-2 sm:flex-row sm:items-center sm:justify-between">
-          <CardTitle className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-            Rutas seleccionadas ({provider.carrierRoutes.length})
-          </CardTitle>
-          {provider.carrierRoutes.length > 0 && (
-            <ProviderTariffButton
-              legalName={provider.profile?.legalName || provider.name}
-              contact={tariffContact}
-              email={tariffEmail}
-              phone={tariffPhone}
-              routes={provider.carrierRoutes}
-              unitTypes={unitTypes}
-            />
-          )}
-        </CardHeader>
-        {canManage && (
-          <CardContent className="px-4 pb-4 pt-0 space-y-3">
-            <CarrierRouteUnlockRequests
-              carrierId={provider.id}
-              initialRequests={pendingUnlockRequests}
-            />
-            <ToggleCarrierPermissions
-              userId={provider.id}
-              initialCanEditRoutes={provider.canEditRoutes}
-              initialCanEditTarget={provider.canEditTarget}
-              initialCanAddRoutes={provider.canAddRoutes}
-            />
-          </CardContent>
-        )}
-        <CardContent className="px-0 pb-0">
-          <CarrierRoutesManager routes={provider.carrierRoutes} readOnly={!canManage} />
-        </CardContent>
-      </Card>
+            <ProfileSection title="Notas del transportista">
+              <p className="text-sm font-medium whitespace-pre-wrap">{provider.carrierNotes ?? "- Estadías\n- Reparto"}</p>
+            </ProfileSection>
+
+            <ProfileSection title="Cuenta">
+              <ProfileField label="Correo de acceso" value={provider.email} copy={provider.email} isEmail />
+              <div className="grid grid-cols-2 gap-4">
+                <ProfileField label="Registro" value={day(provider.createdAt)} />
+                <ProfileField label="Última actualización" value={day(provider.updatedAt)} />
+              </div>
+            </ProfileSection>
+          </>
+        }
+      />
     </div>
   );
 }

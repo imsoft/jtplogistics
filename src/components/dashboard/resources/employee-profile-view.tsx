@@ -2,9 +2,9 @@
 
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ChevronLeft, Pencil, Laptop, Smartphone, Mail, ChevronRight, FileText } from "lucide-react";
+import { Pencil, Laptop, Smartphone, Mail, MapPin, Phone, ChevronRight, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ProfileChip, ProfileColumns, ProfileField, ProfileHero, ProfileQuickFact, ProfileSection, ProfileStat, ProfileStats } from "@/components/dashboard/profile/profile-ui";
 import { InfoRow } from "@/components/dashboard/users/info-row";
 import { SecretRow } from "@/components/dashboard/users/secret-row";
 import { ResetPasswordButton } from "@/components/dashboard/resources/reset-password-button";
@@ -129,40 +129,25 @@ export function EmployeeProfileView({
   const emailAccounts = employee.emailAccounts ?? [];
   const hasLinks = laptops.length > 0 || phones.length > 0 || emailAccounts.length > 0;
 
+  const assignedCount = laptops.length + phones.length + emailAccounts.length;
+
   return (
-    <div className="min-w-0 space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-2 min-w-0">
-          <Button variant="ghost" size="icon" asChild className="shrink-0">
-            <Link href={listPath} aria-label="Volver a colaboradores">
-              <ChevronLeft className="size-4" />
-            </Link>
-          </Button>
-          <div className="flex items-center gap-3 min-w-0">
-            {employee.image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={employee.image}
-                alt={employee.name}
-                className="size-10 shrink-0 rounded-full object-cover"
-              />
-            ) : (
-              <div className="bg-primary text-primary-foreground flex size-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold">
-                {initials(employee.name)}
-              </div>
-            )}
-            <div className="min-w-0">
-              <h1 className="page-heading truncate">{employee.name}</h1>
-              {(employee.position || employee.department) && (
-                <p className="text-muted-foreground text-xs sm:text-sm truncate">
-                  {[employee.position, employee.department].filter(Boolean).join(" · ")}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-        <div className="flex shrink-0 flex-wrap gap-2">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
+      <ProfileHero
+        backHref={listPath}
+        backLabel="Volver a colaboradores"
+        initials={initials(employee.name)}
+        image={employee.image}
+        title={employee.name}
+        subtitle={employee.position}
+        chips={
+          <>
+            {employee.department && <ProfileChip>{employee.department}</ProfileChip>}
+            {employee.offboardedOn ? <ProfileChip tone="red">Dado de baja</ProfileChip> : <ProfileChip tone="green">Activo</ProfileChip>}
+          </>
+        }
+        actions={
+          <>
           {canChangeEmail && (
             <ChangeEmailButton
               employeeId={id}
@@ -200,46 +185,60 @@ export function EmployeeProfileView({
               </Link>
             </Button>
           )}
-        </div>
-      </div>
+          </>
+        }
+        facts={
+          <>
+            <ProfileQuickFact icon={Mail} href={`mailto:${employee.email}`} isEmail>
+              {employee.email}
+            </ProfileQuickFact>
+            {employee.phone && (
+              <ProfileQuickFact icon={Phone} href={`tel:${employee.phone.replace(/[^\d+]/g, "")}`}>
+                {formatPhone(employee.phone)}
+              </ProfileQuickFact>
+            )}
+            {employee.address && <ProfileQuickFact icon={MapPin}>{employee.address}</ProfileQuickFact>}
+          </>
+        }
+      />
 
       <OffboardBanner state={employee} />
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-            Información
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="px-4 pb-4">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8">
-            <InfoRow label="Correo" value={employee.email} isEmail />
-            <InfoRow label="Teléfono" value={formatPhone(employee.phone)} />
-            <InfoRow
-              label="Fecha de nacimiento"
-              value={employee.birthDate ? `${formatDate(employee.birthDate)} (${ageFromDate(employee.birthDate)})` : null}
-            />
-            <InfoRow
-              label="Fecha de ingreso"
-              value={employee.hireDate ? `${formatDate(employee.hireDate)} (${ageFromDate(employee.hireDate)})` : null}
-            />
-            <InfoRow label="Puesto" value={employee.position} />
-            <InfoRow label="Departamento" value={employee.department} />
-            <InfoRow label="NSS" value={employee.nss} />
-            <InfoRow label="RFC" value={employee.rfc} />
-            <InfoRow label="CURP" value={employee.curp} />
-            <InfoRow label="Domicilio" value={employee.address} />
-          </div>
-        </CardContent>
-      </Card>
+      <ProfileStats>
+        <ProfileStat
+          label="Antigüedad"
+          value={employee.hireDate ? ageFromDate(employee.hireDate) : "—"}
+          hint={employee.hireDate ? `Ingresó el ${formatDate(employee.hireDate)}` : "Sin fecha de ingreso"}
+        />
+        <ProfileStat label="Laptops" value={laptops.length} hint="Asignadas" />
+        <ProfileStat label="Celulares" value={phones.length} hint="Asignados" />
+        <ProfileStat label="Correos" value={emailAccounts.length} hint="Cuentas asignadas" />
+      </ProfileStats>
 
-      <Card>
-        <CardHeader className="pb-2">
-          <CardTitle className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-            Recursos vinculados
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4 px-4 pb-4">
+      <ProfileColumns
+        side={
+          <>
+            <ProfileSection title="Datos personales">
+              <ProfileField
+                label="Fecha de nacimiento"
+                value={employee.birthDate ? `${formatDate(employee.birthDate)} (${ageFromDate(employee.birthDate)})` : null}
+              />
+              <ProfileField label="Domicilio" value={employee.address} />
+            </ProfileSection>
+            <ProfileSection title="Datos laborales">
+              <ProfileField label="Puesto" value={employee.position} />
+              <ProfileField label="Departamento" value={employee.department} />
+              <ProfileField label="Fecha de ingreso" value={employee.hireDate ? formatDate(employee.hireDate) : null} />
+              <ProfileField label="NSS" value={employee.nss} copy={employee.nss} />
+              <ProfileField label="RFC" value={employee.rfc} copy={employee.rfc} />
+              <ProfileField label="CURP" value={employee.curp} copy={employee.curp} />
+            </ProfileSection>
+          </>
+        }
+        main={
+          <>
+      <ProfileSection title={`Recursos asignados (${assignedCount})`}>
+        <div className="space-y-4">
           {!hasLinks && (
             <p className="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm">
               Este colaborador no tiene laptops, celulares ni correos asignados. Asígnalos desde la
@@ -365,11 +364,14 @@ export function EmployeeProfileView({
                 </div>
               </div>
             )}
-        </CardContent>
-      </Card>
+        </div>
+      </ProfileSection>
 
       {/* RH: evaluaciones y actas (dirección y RH; el colaborador no las ve). */}
       {canWriteActa && id && <EmployeeHrCards employeeId={id} />}
+          </>
+        }
+      />
     </div>
   );
 }

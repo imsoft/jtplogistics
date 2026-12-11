@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Phone, Mail, User } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Phone, Mail } from "lucide-react";
+import { ProfileSection } from "@/components/dashboard/profile/profile-ui";
 import {
   Dialog,
   DialogContent,
@@ -16,8 +16,8 @@ import { formatPhone } from "@/lib/utils";
 import type { ContactPerson } from "@/lib/contacts";
 
 /**
- * Tarjetas de personas de contacto: muestran el puesto como dato principal y
- * al hacer clic abren un modal con toda la información de la persona.
+ * Personas de contacto: nombre, puesto y botones para llamar o escribir; al
+ * hacer clic en la persona se abre un modal con todos sus teléfonos y correos.
  */
 export function ContactPersonsCards({ persons }: { persons: ContactPerson[] }) {
   const [selected, setSelected] = useState<ContactPerson | null>(null);
@@ -25,39 +25,51 @@ export function ContactPersonsCards({ persons }: { persons: ContactPerson[] }) {
   if (persons.length === 0) return null;
 
   return (
-    <Card>
-      <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-          <User className="size-3.5" /> Personas de contacto
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="px-4 pb-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {persons.map((p, i) => {
-            const phoneCount = p.contacts.filter((c) => c.type === "phone").length;
-            const emailCount = p.contacts.filter((c) => c.type === "email").length;
-            return (
+    <ProfileSection
+      title="Contactos"
+      aside={<span className="text-muted-foreground text-xs">{persons.length === 1 ? "1 persona" : `${persons.length} personas`}</span>}
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        {persons.map((p, i) => {
+          const phone = p.contacts.find((c) => c.type === "phone");
+          const email = p.contacts.find((c) => c.type === "email");
+          const initials = (p.name || p.position || "?")
+            .split(" ")
+            .slice(0, 2)
+            .map((w) => w[0])
+            .join("");
+          const linkClass =
+            "text-primary hover:bg-hover inline-flex size-11 shrink-0 items-center justify-center rounded-lg border outline-none focus-visible:ring-2 focus-visible:ring-ring";
+          return (
+            <div key={i} className="flex min-w-0 items-center gap-2 rounded-xl border p-3">
+              {/* Clic en la persona: todos sus teléfonos y correos. */}
               <button
-                key={i}
                 type="button"
                 onClick={() => setSelected(p)}
-                className="rounded-lg border p-4 text-left transition-colors hover:bg-hover hover:text-hover-foreground"
+                className="hover:bg-hover flex min-w-0 flex-1 items-center gap-3 rounded-lg p-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <p className="text-sm font-semibold">{p.position || "Sin puesto"}</p>
-                <p className="text-muted-foreground mt-0.5 truncate text-xs">{p.name || "Sin nombre"}</p>
-                <p className="text-muted-foreground mt-2 flex items-center gap-3 text-xs">
-                  <span className="flex items-center gap-1">
-                    <Phone className="size-3" /> {phoneCount}
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Mail className="size-3" /> {emailCount}
-                  </span>
-                </p>
+                <span className="bg-primary/10 text-primary flex size-11 shrink-0 items-center justify-center rounded-full text-sm font-bold">{initials}</span>
+                <span className="min-w-0">
+                  {/* Sin nombre capturado, el puesto es el dato principal. */}
+                  <span className="block truncate text-[15px] font-semibold">{p.name || p.position || "Sin nombre"}</span>
+                  {p.name && <span className="text-muted-foreground block truncate text-xs">{p.position || "Sin puesto"}</span>}
+                  {phone && <span className="text-muted-foreground block truncate text-xs">{formatPhone(phone.value)}</span>}
+                </span>
               </button>
-            );
-          })}
-        </div>
-      </CardContent>
+              {phone && (
+                <a href={`tel:${phone.value.replace(/[^\d+]/g, "")}`} aria-label={`Llamar a ${p.name || p.position || "este contacto"}`} className={linkClass}>
+                  <Phone className="size-4" aria-hidden />
+                </a>
+              )}
+              {email && (
+                <a href={`mailto:${email.value}`} aria-label={`Escribir a ${p.name || p.position || "este contacto"}`} className={linkClass}>
+                  <Mail className="size-4" aria-hidden />
+                </a>
+              )}
+            </div>
+          );
+        })}
+      </div>
 
       <Dialog open={selected != null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
@@ -90,6 +102,6 @@ export function ContactPersonsCards({ persons }: { persons: ContactPerson[] }) {
           )}
         </DialogContent>
       </Dialog>
-    </Card>
+    </ProfileSection>
   );
 }

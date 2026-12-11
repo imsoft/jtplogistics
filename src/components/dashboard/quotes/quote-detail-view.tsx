@@ -3,12 +3,11 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
-import { ChevronLeft, Pencil } from "lucide-react";
+import { Mail, Pencil, Phone, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ResourceDetailSkeleton } from "@/components/ui/skeletons";
-import { InfoRow } from "@/components/dashboard/users/info-row";
+import { ProfileColumns, ProfileField, ProfileHero, ProfileQuickFact, ProfileSection, ProfileStat, ProfileStats } from "@/components/dashboard/profile/profile-ui";
 import { QuoteComments } from "@/components/dashboard/quotes/quote-comments";
 import { QuoteDownloadButton } from "@/components/dashboard/quotes/quote-download-button";
 import { QuoteSendButton } from "@/components/dashboard/quotes/quote-send-button";
@@ -34,16 +33,6 @@ interface QuoteDetail {
   creatorName: string;
   creatorPosition: string | null;
   createdAt: string;
-}
-
-/** Fila de dato para la columna angosta: corta por palabras, no por letras. */
-function Field({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="border-b py-3 last:border-0">
-      <p className="text-muted-foreground text-xs">{label}</p>
-      <p className="mt-0.5 text-sm font-medium break-words">{value ?? "—"}</p>
-    </div>
-  );
 }
 
 const day = (iso: string) =>
@@ -86,26 +75,28 @@ export function QuoteDetailView({
   const status = QUOTE_STATUS_CONFIG[display];
   const rows = Array.isArray(quote.rows) ? quote.rows : [];
 
+  const short = (iso: string) => new Date(iso).toLocaleDateString("es-MX", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+  const companyInitials = (quote.company || "Cotización")
+    .split(" ")
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("");
+
   return (
-    <div className="min-w-0 space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex min-w-0 items-center gap-2">
-          <Button variant="ghost" size="icon" asChild className="shrink-0">
-            <Link href={listHref} aria-label="Volver a cotizaciones">
-              <ChevronLeft className="size-4" />
-            </Link>
-          </Button>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <h1 className="page-heading truncate">{quote.quoteNumber}</h1>
-              <Badge variant="outline" className={`shrink-0 border-0 text-xs font-medium ${status.badgeClass}`}>
-                {status.label}
-              </Badge>
-            </div>
-            <p className="text-muted-foreground truncate text-sm">{quote.company || "Sin cliente"}</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+    <div className="min-w-0 space-y-4 sm:space-y-5">
+      <ProfileHero
+        backHref={listHref}
+        backLabel="Volver a cotizaciones"
+        initials={companyInitials}
+        title={quote.quoteNumber}
+        subtitle={quote.company || "Sin cliente"}
+        chips={
+          <Badge variant="outline" className={`shrink-0 border-0 px-3 py-1 text-xs font-bold ${status.badgeClass}`}>
+            {status.label}
+          </Badge>
+        }
+        actions={
+          <>
           <QuoteDownloadButton id={quote.id} quoteNumber={quote.quoteNumber} apiEndpoint={apiEndpoint} />
           <QuoteSendButton id={quote.id} quoteNumber={quote.quoteNumber} apiEndpoint={apiEndpoint} />
           {editBase && (
@@ -116,28 +107,38 @@ export function QuoteDetailView({
               </Link>
             </Button>
           )}
-        </div>
-      </div>
+          </>
+        }
+        facts={
+          quote.contact || quote.phone || quote.email ? (
+            <>
+              {quote.contact && <ProfileQuickFact icon={User}>{quote.contact}</ProfileQuickFact>}
+              {quote.phone && (
+                <ProfileQuickFact icon={Phone} href={`tel:${quote.phone.replace(/[^\d+]/g, "")}`}>
+                  {formatPhone(quote.phone)}
+                </ProfileQuickFact>
+              )}
+              {quote.email && (
+                <ProfileQuickFact icon={Mail} href={`mailto:${quote.email}`} isEmail>
+                  {quote.email}
+                </ProfileQuickFact>
+              )}
+            </>
+          ) : undefined
+        }
+      />
 
-      <div className="grid gap-4 sm:gap-6 lg:grid-cols-3">
-        <div className="min-w-0 space-y-4 sm:space-y-6 lg:col-span-2">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base">Cliente</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <InfoRow label="Compañía" value={quote.company || null} />
-              <InfoRow label="Contacto" value={quote.contact || null} />
-              <InfoRow label="Teléfono" value={quote.phone ? formatPhone(quote.phone) : null} />
-              <InfoRow label="Correo" value={quote.email} isEmail />
-            </CardContent>
-          </Card>
+      <ProfileStats>
+        <ProfileStat label="Rutas cotizadas" value={rows.length} hint={rows.length === 1 ? "1 opción en la cotización" : "Opciones en la cotización"} />
+        <ProfileStat label="Vigencia" value={short(quote.validUntil)} hint={display === "vencida" ? "Ya venció" : "Fecha límite de la oferta"} />
+        <ProfileStat label="Generada" value={short(quote.createdAt)} hint={quote.creatorName ? `Por ${quote.creatorName}` : undefined} />
+        <ProfileStat label="Estado" value={<span className="text-2xl">{status.label}</span>} hint={quote.status === "rechazada" ? "Motivo en los datos de la cotización" : undefined} />
+      </ProfileStats>
 
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base">Rutas cotizadas ({rows.length})</CardTitle>
-            </CardHeader>
-            <CardContent>
+      <ProfileColumns
+        main={
+          <>
+            <ProfileSection title={`Rutas cotizadas (${rows.length})`}>
               {rows.length === 0 ? (
                 <p className="text-muted-foreground text-sm">Sin rutas.</p>
               ) : (
@@ -171,36 +172,38 @@ export function QuoteDetailView({
                   </table>
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </ProfileSection>
 
-          {showProviders && <QuoteProvidersCard quoteId={quote.id} rows={rows} />}
-        </div>
+            {showProviders && <QuoteProvidersCard quoteId={quote.id} rows={rows} />}
+          </>
+        }
+        side={
+          <>
+            <ProfileSection title="Cliente">
+              <ProfileField label="Compañía" value={quote.company || null} />
+              <ProfileField label="Contacto" value={quote.contact || null} />
+              <ProfileField label="Teléfono" value={quote.phone ? formatPhone(quote.phone) : null} />
+              <ProfileField label="Correo" value={quote.email} copy={quote.email} isEmail />
+            </ProfileSection>
 
-        <div className="min-w-0 space-y-4 sm:space-y-6">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-base">Datos de la cotización</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <Field label="Estado" value={status.label} />
+            <ProfileSection title="Datos de la cotización">
               {quote.status === "rechazada" && (
                 <>
-                  <Field
-                    label="Motivo"
+                  <ProfileField
+                    label="Motivo del rechazo"
                     value={quote.rejectionReason ? QUOTE_REJECTION_LABELS[quote.rejectionReason as keyof typeof QUOTE_REJECTION_LABELS] ?? quote.rejectionReason : null}
                   />
-                  {quote.rejectionNote && <Field label="Nota" value={quote.rejectionNote} />}
+                  {quote.rejectionNote && <ProfileField label="Nota" value={quote.rejectionNote} />}
                 </>
               )}
-              <Field label="Vigencia" value={day(quote.validUntil)} />
-              <Field label="Generada" value={day(quote.createdAt)} />
-              <Field label="Generada por" value={[quote.creatorName, quote.creatorPosition].filter(Boolean).join(" · ") || null} />
-            </CardContent>
-          </Card>
-          {showComments && <QuoteComments quoteId={quote.id} />}
-        </div>
-      </div>
+              <ProfileField label="Vigencia" value={day(quote.validUntil)} />
+              <ProfileField label="Generada" value={day(quote.createdAt)} />
+              <ProfileField label="Generada por" value={[quote.creatorName, quote.creatorPosition].filter(Boolean).join(" · ") || null} />
+            </ProfileSection>
+            {showComments && <QuoteComments quoteId={quote.id} />}
+          </>
+        }
+      />
     </div>
   );
 }
