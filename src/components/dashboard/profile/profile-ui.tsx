@@ -145,7 +145,7 @@ export function ProfileField({ label, value, copy, isEmail }: { label: string; v
   return (
     <div className="min-w-0 space-y-1">
       <p className="text-muted-foreground text-[11px] font-semibold tracking-wider">{label}</p>
-      <div className={cn("flex items-center gap-1 text-[15px] font-semibold break-words", empty && "text-muted-foreground font-normal", isEmail && "text-email")}>
+      <div className={cn("flex items-center gap-1 text-[15px] font-semibold break-words", empty && "text-muted-foreground font-normal", isEmail && "text-email text-sm break-all")}>
         <span className="min-w-0">{empty ? "Sin registrar" : value}</span>
         {copy && <CopyButton value={copy} label={label.toLowerCase()} />}
       </div>
