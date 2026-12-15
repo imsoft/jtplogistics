@@ -873,6 +873,69 @@ export function CarrierQuotesTable({
 
       {/* ─── SECCIÓN 3: COTIZACIÓN ──────────────────────────────────────────── */}
       <div ref={builderRef} className="scroll-mt-4 space-y-4 sm:space-y-5">
+        {/* Rutas de la cotización: justo debajo del buscador, para ver lo que se va agregando. */}
+        <FormSection icon={ListChecks} title={`Rutas incluidas (${quoteRows.length})`} description="Las que salen en el PDF. Se agregan desde Transportistas y precio." className="space-y-3">
+
+          {quoteRows.length > 0 && (
+            <div className="rounded-lg border overflow-hidden">
+              <table className="w-full text-sm">
+                <thead className="bg-muted/50 border-b">
+                  <tr>
+                    <th className="text-left px-3 py-2 font-medium text-xs">Origen</th>
+                    <th className="text-left px-3 py-2 font-medium text-xs">Destino</th>
+                    <th className="text-left px-3 py-2 font-medium text-xs hidden sm:table-cell">Estado</th>
+                    {scope === "internacional" && <th className="text-left px-3 py-2 font-medium text-xs hidden sm:table-cell">C.P.</th>}
+                    <th className="text-left px-3 py-2 font-medium text-xs">Costo</th>
+                    <th className="text-left px-3 py-2 font-medium text-xs">Unidad</th>
+                    <th className="px-2 py-2 w-8" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {quoteRows.map((row, i) => (
+                    <tr key={i} className="border-t">
+                      <td className="px-3 py-2 text-sm">{row.origin}</td>
+                      <td className="px-3 py-2 text-sm">{row.destination}</td>
+                      <td className="px-3 py-2 text-sm text-muted-foreground hidden sm:table-cell">{row.destinationState ?? "—"}</td>
+                      {scope === "internacional" && (
+                        <td className="px-3 py-2 text-sm text-muted-foreground hidden sm:table-cell">{row.destinationZip || "—"}</td>
+                      )}
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-1.5">
+                          <Input
+                            type="number" min="0" step="100"
+                            value={row.cost || ""}
+                            onChange={(e) => updateCost(i, e.target.value)}
+                            className="w-28 h-8"
+                            aria-label={`Costo de la ruta ${i + 1}`}
+                          />
+                          {scope === "internacional" && (
+                            <AppSelect
+                              value={row.currency ?? "USD"}
+                              onValueChange={(v) => updateCurrency(i, v === "MXN" ? "MXN" : "USD")}
+                              options={CURRENCY_OPTIONS}
+                              className="h-8 w-24"
+                            />
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2 text-xs font-medium">{row.unitLabel}</td>
+                      <td className="px-2 py-2">
+                        <Button variant="ghost" size="icon" className="size-7" onClick={() => removeRow(i)} aria-label="Eliminar fila">
+                          <Trash2 className="size-3.5 text-destructive" />
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {quoteRows.length === 0 && (
+            <p className="text-sm text-muted-foreground">No hay rutas agregadas.</p>
+          )}
+        </FormSection>
+
         <FormSection
           icon={FileText}
           title="Datos de la cotización"
@@ -941,69 +1004,6 @@ export function CarrierQuotesTable({
               Aparece en el PDF debajo del teléfono. Puede quedarse vacío.
             </p>
           </div>
-        </FormSection>
-
-        {/* Rutas de la cotización */}
-        <FormSection icon={ListChecks} title={`Rutas incluidas (${quoteRows.length})`} description="Las que salen en el PDF. Se agregan desde Transportistas y precio." className="space-y-3">
-
-          {quoteRows.length > 0 && (
-            <div className="rounded-lg border overflow-hidden">
-              <table className="w-full text-sm">
-                <thead className="bg-muted/50 border-b">
-                  <tr>
-                    <th className="text-left px-3 py-2 font-medium text-xs">Origen</th>
-                    <th className="text-left px-3 py-2 font-medium text-xs">Destino</th>
-                    <th className="text-left px-3 py-2 font-medium text-xs hidden sm:table-cell">Estado</th>
-                    {scope === "internacional" && <th className="text-left px-3 py-2 font-medium text-xs hidden sm:table-cell">C.P.</th>}
-                    <th className="text-left px-3 py-2 font-medium text-xs">Costo</th>
-                    <th className="text-left px-3 py-2 font-medium text-xs">Unidad</th>
-                    <th className="px-2 py-2 w-8" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {quoteRows.map((row, i) => (
-                    <tr key={i} className="border-t">
-                      <td className="px-3 py-2 text-sm">{row.origin}</td>
-                      <td className="px-3 py-2 text-sm">{row.destination}</td>
-                      <td className="px-3 py-2 text-sm text-muted-foreground hidden sm:table-cell">{row.destinationState ?? "—"}</td>
-                      {scope === "internacional" && (
-                        <td className="px-3 py-2 text-sm text-muted-foreground hidden sm:table-cell">{row.destinationZip || "—"}</td>
-                      )}
-                      <td className="px-3 py-2">
-                        <div className="flex items-center gap-1.5">
-                          <Input
-                            type="number" min="0" step="100"
-                            value={row.cost || ""}
-                            onChange={(e) => updateCost(i, e.target.value)}
-                            className="w-28 h-8"
-                            aria-label={`Costo de la ruta ${i + 1}`}
-                          />
-                          {scope === "internacional" && (
-                            <AppSelect
-                              value={row.currency ?? "USD"}
-                              onValueChange={(v) => updateCurrency(i, v === "MXN" ? "MXN" : "USD")}
-                              options={CURRENCY_OPTIONS}
-                              className="h-8 w-24"
-                            />
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2 text-xs font-medium">{row.unitLabel}</td>
-                      <td className="px-2 py-2">
-                        <Button variant="ghost" size="icon" className="size-7" onClick={() => removeRow(i)} aria-label="Eliminar fila">
-                          <Trash2 className="size-3.5 text-destructive" />
-                        </Button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {quoteRows.length === 0 && (
-            <p className="text-sm text-muted-foreground">No hay rutas agregadas.</p>
-          )}
         </FormSection>
 
         {quoteError && <p className="text-sm text-destructive">{quoteError}</p>}
