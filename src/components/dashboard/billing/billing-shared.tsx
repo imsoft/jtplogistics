@@ -172,9 +172,9 @@ export function todayKey() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Mexico_City", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 
-export function StatusBadge({ status }: { status: DocumentStatus }) {
+export function StatusBadge({ status, label }: { status: DocumentStatus; label?: string }) {
   const cfg = DOCUMENT_STATUS[status];
-  return <Badge variant="outline" className={cn("border-0 whitespace-nowrap", cfg.badgeClass)}>{cfg.label}</Badge>;
+  return <Badge variant="outline" className={cn("border-0 whitespace-nowrap", cfg.badgeClass)}>{label ?? cfg.label}</Badge>;
 }
 
 /**

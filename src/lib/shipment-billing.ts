@@ -6,7 +6,7 @@
  * Puro y sin base de datos, para poder probarlo.
  */
 
-import { computeTotals, type BillingKind } from "@/lib/billing";
+import { carrierPayTotals, computeTotals, type BillingKind } from "@/lib/billing";
 import { normalizePlates, operatorMissing, vehicleMissing, type OperatorData, type VehicleData } from "@/lib/carrier-fleet";
 import { normalizeSearch } from "@/lib/search";
 
@@ -29,6 +29,8 @@ export interface BillingShipment {
   cost: number | null;
   /** Conceptos de los costos extra (ya sumados en sale/cost), para el concepto de la factura. */
   extraConcepts?: string[];
+  /** Cuánto de `cost` son costos extra: no llevan retención. */
+  extraCost?: number | null;
   status: string;
 }
 
@@ -197,9 +199,12 @@ export function planShipmentBilling(
   else if (!s.legalName?.trim()) payable = { plan: null, reason: "El embarque no tiene transportista." };
   else {
     // JTP es persona moral: al pagar un flete retiene el 4 % de IVA, sea el
-    // transportista persona física o moral.
+    // transportista persona física o moral. La retención va solo sobre el
+    // flete; los adicionales llevan el 16 % completo.
     const withholdingRate = 0.04;
-    const totals = computeTotals({ subtotal: s.cost, ivaRate: 0.16, withholdingRate });
+    const extra = Math.min(Math.max(s.extraCost ?? 0, 0), s.cost);
+    const { subtotal, iva, ivaWithheld, total } = carrierPayTotals(s.cost - extra, extra);
+    const totals = { subtotal, iva, ivaWithheld, total };
     payable = {
       plan: {
         kind: "payable",

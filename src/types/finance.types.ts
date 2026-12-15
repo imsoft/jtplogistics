@@ -60,6 +60,9 @@ export interface FinanceRowExtras {
   /** Incidencia financiera (aparte de la operativa): "si", "no" o null, y sus tipos. */
   financeIncident: string | null;
   financeIncidentTypes: string[];
+  financeIncidentComments: string | null;
+  /** Referencia del cliente (pedido, orden u otro folio). */
+  reference: string | null;
   originAddress: string | null;
   destinationAddress: string | null;
   /** "YYYY-MM-DD" o null. */

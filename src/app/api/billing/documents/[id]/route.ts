@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { logAudit } from "@/lib/audit-log";
-import { SETTLED_TOLERANCE } from "@/lib/billing";
+import { SETTLED_TOLERANCE, closestWithholdingRate, r2 } from "@/lib/billing";
 import { cartaPorteSnapshot } from "@/lib/shipment-billing";
 import { loadShipmentBillingContext } from "@/lib/shipment-billing-server";
 import { cfdiOverrides, documentCfdi, removeFile, withCfdiBody } from "@/lib/billing-attachments-server";
@@ -89,6 +89,19 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       parsed.data.currency === doc.currency
     ) {
       Object.assign(parsed.data, { iva: doc.iva, ivaWithheld: doc.ivaWithheld, isrWithheld: doc.isrWithheld, total: doc.total });
+    }
+    // Cuenta por pagar de un embarque: la retención va solo sobre el flete, y el
+    // formulario solo sabe de tasas sobre todo el subtotal. Si no se tocaron el
+    // subtotal ni las tasas, se conservan los importes del embarque.
+    else if (
+      doc.kind === "payable" &&
+      doc.source === "shipment" &&
+      parsed.data.subtotal === doc.subtotal &&
+      parsed.data.ivaRate === doc.ivaRate &&
+      parsed.data.currency === doc.currency &&
+      parsed.data.ivaWithheld === r2(doc.subtotal * closestWithholdingRate(doc.subtotal, doc.ivaWithheld))
+    ) {
+      Object.assign(parsed.data, { iva: doc.iva, ivaWithheld: doc.ivaWithheld, total: doc.total });
     }
     if (await duplicateDocument(doc.kind, { ...parsed.data, partyName: parsed.data.partyName }, id)) {
       return Response.json({ error: "Esa factura ya está capturada (mismo folio o folio fiscal)." }, { status: 409 });

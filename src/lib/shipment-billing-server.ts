@@ -43,6 +43,7 @@ export async function loadShipmentBillingContext(id: string) {
     sale: shipmentTotals(row).sale,
     cost: shipmentTotals(row).cost,
     extraConcepts: readExtraCosts(row.extraCosts).map((x) => x.concept),
+    extraCost: readExtraCosts(row.extraCosts).reduce((sum, x) => sum + (x.cost ?? 0), 0),
     status: row.status,
   };
 
@@ -60,7 +61,7 @@ export async function loadShipmentBillingContext(id: string) {
       : [],
     prisma.billingDocument.findMany({
       where: { shipmentId: id, cancelledAt: null },
-      select: { id: true, kind: true, draft: true, series: true, folio: true, total: true, currency: true },
+      select: { id: true, kind: true, draft: true, series: true, folio: true, total: true, currency: true, dueDate: true },
       orderBy: { createdAt: "asc" },
     }),
   ]);

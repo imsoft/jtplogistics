@@ -30,6 +30,8 @@ function toDetail(
     incidentType: string | null;
     financeIncident?: string | null;
     financeIncidentTypes?: string[];
+    financeIncidentComments?: string | null;
+    reference?: string | null;
     sale?: number | null;
     cost?: number | null;
     extraCosts?: unknown;
@@ -73,6 +75,8 @@ function toDetail(
     incidentType: shipment.incidentType,
     financeIncident: shipment.financeIncident ?? null,
     financeIncidentTypes: shipment.financeIncidentTypes ?? [],
+    financeIncidentComments: shipment.financeIncidentComments ?? null,
+    reference: shipment.reference ?? null,
     createdAt: shipment.createdAt.toISOString(),
   };
 }

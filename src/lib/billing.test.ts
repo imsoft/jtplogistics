@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agingBucket, bankAmountFor, computeTotals, daysOverdue, documentStatus, paymentError, planBatchPayment, toMxn } from "./billing";
+import { agingBucket, bankAmountFor, carrierPayTotals, closestWithholdingRate, computeTotals, daysOverdue, documentStatus, paymentError, planBatchPayment, toMxn } from "./billing";
 
 describe("computeTotals", () => {
   it("IVA 16 % y retención 4 % de autotransporte", () => {
@@ -78,5 +78,21 @@ describe("planBatchPayment", () => {
     expect(planBatchPayment([d("a"), d("b", { draft: true })], one, "MXN", 1)).toMatchObject({ ok: false, error: /borrador/ });
     expect(planBatchPayment([d("a"), d("b")], [{ documentId: "a", amount: 1 }], "MXN", 1)).toMatchObject({ ok: false, error: /al menos dos/ });
     expect(planBatchPayment([d("a"), d("b")], [{ documentId: "a", amount: 1 }, { documentId: "b", amount: 1001 }], "MXN", 1)).toMatchObject({ ok: false, error: /Factura 2/ });
+  });
+});
+
+describe("carrierPayTotals", () => {
+  it("flete al 12 % neto y adicionales al 16 %", () => {
+    expect(carrierPayTotals(9907.74, 2000)).toMatchObject({ subtotal: 11907.74, iva: 1905.24, ivaWithheld: 396.31, ivaFreightNet: 1188.93, ivaExtras: 320, total: 13416.67 });
+  });
+  it("sin adicionales, todo es flete", () => {
+    expect(carrierPayTotals(40000)).toMatchObject({ iva: 6400, ivaWithheld: 1600, ivaFreightNet: 4800, ivaExtras: 0, total: 44800 });
+  });
+});
+
+describe("closestWithholdingRate", () => {
+  it("la opción más cercana a la retención guardada", () => {
+    expect(closestWithholdingRate(11907.74, 396.31)).toBe(0.04);
+    expect(closestWithholdingRate(1000, 0)).toBe(0);
   });
 });

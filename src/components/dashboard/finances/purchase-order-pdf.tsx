@@ -1,6 +1,7 @@
 import { Document, Image, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 import { BRAND as COLORS } from "@/lib/email-layout";
 import { pdfSentence, pdfUpper } from "@/lib/pdf-text-case";
+import { carrierPayTotals } from "@/lib/billing";
 import { formatMxn } from "@/lib/utils";
 
 export interface PurchaseOrderData {
@@ -23,7 +24,6 @@ export interface PurchaseOrderData {
   extras: { concept: string; amount: number }[];
 }
 
-const IVA = 0.16;
 const MONTHS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
 const day = (iso: string) => {
   const [y, m, d] = (iso ?? "").slice(0, 10).split("-").map(Number);
@@ -70,8 +70,8 @@ const s = StyleSheet.create({
 /** Orden de compra al transportista: el servicio contratado y lo que JTP le pagará. */
 export function PurchaseOrderPdf({ data, logoUrl }: { data: PurchaseOrderData; logoUrl: string }) {
   const today = new Date();
-  const subtotal = data.baseCost + data.extras.reduce((sum, x) => sum + x.amount, 0);
-  const iva = Math.round(subtotal * IVA * 100) / 100;
+  // Flete: 16 % de IVA menos 4 % de retención (12 %). Adicionales: 16 %.
+  const t = carrierPayTotals(data.baseCost, data.extras.reduce((sum, x) => sum + x.amount, 0));
   const folio = data.eco ? `OC ${pdfUpper(data.eco)}` : "Orden de compra";
   const field = (label: string, value: string) => (
     <View style={s.cell}>
@@ -148,15 +148,21 @@ export function PurchaseOrderPdf({ data, logoUrl }: { data: PurchaseOrderData; l
           <View style={s.totals}>
             <View style={s.totalRow}>
               <Text>Subtotal</Text>
-              <Text>{money(subtotal)}</Text>
+              <Text>{money(t.subtotal)}</Text>
             </View>
             <View style={s.totalRow}>
-              <Text>IVA 16%</Text>
-              <Text>{money(iva)}</Text>
+              <Text>IVA flete 12% (16% - 4% ret.)</Text>
+              <Text>{money(t.ivaFreightNet)}</Text>
             </View>
+            {t.extras > 0 && (
+              <View style={s.totalRow}>
+                <Text>IVA adicionales 16%</Text>
+                <Text>{money(t.ivaExtras)}</Text>
+              </View>
+            )}
             <View style={s.grand}>
               <Text style={s.grandText}>Total</Text>
-              <Text style={s.grandText}>{money(subtotal + iva)} MXN</Text>
+              <Text style={s.grandText}>{money(t.total)} MXN</Text>
             </View>
           </View>
         </View>

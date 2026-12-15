@@ -64,6 +64,37 @@ export const IVA_WITHHOLDING_OPTIONS = [
   { value: "0.106667", label: "10.6667 % (servicios profesionales / arrendamiento)" },
 ];
 
+/**
+ * Lo que se le paga al transportista (decisión del cliente, dic 2026): el
+ * flete lleva 16 % de IVA menos 4 % de retención (12 % neto); los adicionales
+ * (maniobras, estadías…) llevan el 16 % completo, sin retención.
+ */
+export function carrierPayTotals(freight: number, extras = 0) {
+  const f = r2(Math.max(freight, 0));
+  const x = r2(Math.max(extras, 0));
+  const subtotal = r2(f + x);
+  const iva = r2(subtotal * 0.16);
+  const ivaWithheld = r2(f * 0.04);
+  const ivaExtras = r2(x * 0.16);
+  return {
+    freight: f,
+    extras: x,
+    subtotal,
+    iva,
+    ivaWithheld,
+    /** IVA neto del flete (12 %) y el de los adicionales (16 %): suman iva − ivaWithheld. */
+    ivaFreightNet: r2(iva - ivaWithheld - ivaExtras),
+    ivaExtras,
+    total: r2(subtotal + iva - ivaWithheld),
+  };
+}
+
+/** La opción de retención del formulario más cercana a la que trae la factura. */
+export function closestWithholdingRate(subtotal: number, ivaWithheld: number) {
+  const rate = subtotal > 0 ? ivaWithheld / subtotal : 0;
+  return IVA_WITHHOLDING_OPTIONS.map((o) => Number(o.value)).reduce((best, v) => (Math.abs(v - rate) < Math.abs(best - rate) ? v : best));
+}
+
 /** IVA, retención y total a partir del subtotal. */
 export function computeTotals(input: { subtotal: number; ivaRate: number; withholdingRate: number }) {
   const subtotal = r2(input.subtotal);

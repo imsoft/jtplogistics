@@ -169,9 +169,9 @@ export function DocumentDetailView({
       <ProfileHero
         backHref={basePath}
         icon={Receipt}
-        title={doc.draft ? "Borrador" : `Factura ${folioLabel(doc)}`}
+        title={doc.draft ? (doc.kind === "payable" ? "Pago programado" : "Borrador") : `Factura ${folioLabel(doc)}`}
         subtitle={doc.partyName}
-        chips={<StatusBadge status={doc.status} />}
+        chips={<StatusBadge status={doc.status} label={doc.kind === "payable" && doc.status === "borrador" ? "Programada" : undefined} />}
         actions={
           canUpdate ? (
             <>

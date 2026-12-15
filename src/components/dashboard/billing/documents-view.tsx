@@ -77,30 +77,39 @@ export function DocumentsView({
     load();
   }, [load]);
 
+  // En cuentas por pagar lo programado a pago se ve de entrada, junto con lo que tiene saldo.
+  const isOpen = useCallback(
+    (d: BillingDocument) => (d.balance > 0 && d.status !== "cancelada") || (kind === "payable" && d.status === "borrador"),
+    [kind]
+  );
+
   const summary = useMemo(() => {
     const byCurrency: Record<Currency, { open: number; overdue: number }> = { MXN: { open: 0, overdue: 0 }, USD: { open: 0, overdue: 0 } };
     const aging: Record<AgingBucket, number> = { al_corriente: 0, "1_30": 0, "31_60": 0, "61_90": 0, "90_mas": 0 };
     const counts = new Map<string, number>();
+    // Programado a pago (cuenta por pagar sin la factura del transportista todavía), en pesos.
+    let scheduled = 0;
     for (const d of docs ?? []) {
       counts.set(d.status, (counts.get(d.status) ?? 0) + 1);
+      if (kind === "payable" && d.status === "borrador") scheduled += d.currency === "USD" ? d.total * d.exchangeRate : d.total;
       if (d.balance <= 0 || d.status === "cancelada") continue;
       byCurrency[d.currency].open = r2(byCurrency[d.currency].open + d.balance);
       if (d.status === "vencida") byCurrency[d.currency].overdue = r2(byCurrency[d.currency].overdue + d.balance);
       // La antigüedad se cuenta en pesos para poder sumar las dos monedas.
       aging[agingBucket(d.dueDate, today)] += d.currency === "USD" ? d.balance * d.exchangeRate : d.balance;
     }
-    return { byCurrency, aging, counts };
-  }, [docs, today]);
+    return { byCurrency, aging, counts, scheduled: r2(scheduled) };
+  }, [docs, today, kind]);
 
   const visible = useMemo(() => {
     const q = normalizeSearch(search);
     return (docs ?? []).filter((d) => {
-      if (filter === "abiertas" && !(d.balance > 0 && d.status !== "cancelada")) return false;
+      if (filter === "abiertas" && !isOpen(d)) return false;
       if (filter !== "abiertas" && filter !== "todas" && d.status !== filter) return false;
       if (!q) return true;
       return [d.partyName, d.partyRfc, folioLabel(d), d.uuid, d.concept, d.reference].some((v) => normalizeSearch(v ?? "").includes(q));
     });
-  }, [docs, search, filter]);
+  }, [docs, search, filter, isOpen]);
 
   if (docs === null) {
     return (
@@ -117,7 +126,8 @@ export function DocumentsView({
     );
   }
 
-  const openCount = docs.filter((d) => d.balance > 0 && d.status !== "cancelada").length;
+  const openCount = docs.filter(isOpen).length;
+  const draftLabel = kind === "payable" ? "Programada" : DOCUMENT_STATUS.borrador.label;
   const chosen = selected.map((id) => docs.find((d) => d.id === id)).filter((d): d is BillingDocument => Boolean(d));
   const anchor = chosen[0] ?? null;
   const payable = (d: BillingDocument) => d.balance > 0 && d.status !== "cancelada" && d.status !== "borrador";
@@ -141,6 +151,11 @@ export function DocumentsView({
             </p>
             <p className="mt-1 text-xl font-bold tabular-nums">{money(summary.byCurrency.MXN.open, "MXN")}</p>
             {summary.byCurrency.USD.open > 0 && <p className="text-lg font-bold tabular-nums">{money(summary.byCurrency.USD.open, "USD")}</p>}
+            {summary.scheduled > 0 && (
+              <p className="text-muted-foreground mt-1 text-xs">
+                Programado a pago: <b className="text-foreground tabular-nums">{money(summary.scheduled, "MXN")}</b> (falta la factura del transportista)
+              </p>
+            )}
           </CardContent>
         </Card>
         <Card className={cn("py-0", (summary.byCurrency.MXN.overdue > 0 || summary.byCurrency.USD.overdue > 0) && "border-destructive/40")}>
@@ -178,9 +193,9 @@ export function DocumentsView({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {chip("abiertas", "Con saldo", openCount)}
+        {chip("abiertas", kind === "payable" ? "Con saldo y programadas" : "Con saldo", openCount)}
         {(["vencida", "parcial", "pendiente", "pagada", "borrador", "cancelada"] as DocumentStatus[]).map((s) =>
-          chip(s, DOCUMENT_STATUS[s].label, summary.counts.get(s) ?? 0)
+          chip(s, s === "borrador" ? draftLabel : DOCUMENT_STATUS[s].label, summary.counts.get(s) ?? 0)
         )}
         {chip("todas", "Todas", docs.length)}
       </div>
@@ -257,7 +272,7 @@ export function DocumentsView({
                       )}
                       <td className="px-4 py-3">
                         <Link href={`${basePath}/${d.id}`} className="text-primary font-mono text-xs font-medium hover:underline">
-                          {folioLabel(d)}
+                          {kind === "payable" && d.status === "borrador" ? "Sin factura" : folioLabel(d)}
                         </Link>
                         {d.source === "alegra" && <span className="text-muted-foreground block text-[11px]">De Alegra</span>}
                         {d.shipmentEco && <span className="text-muted-foreground block text-[11px]">ECO {d.shipmentEco}</span>}
@@ -274,7 +289,7 @@ export function DocumentsView({
                       <td className="hidden px-4 py-3 text-right whitespace-nowrap tabular-nums @5xl/table:table-cell">{money(d.total, d.currency)}</td>
                       <td className="px-4 py-3 text-right font-medium whitespace-nowrap tabular-nums">{money(d.balance, d.currency)}</td>
                       <td className="px-4 py-3">
-                        <StatusBadge status={d.status} />
+                        <StatusBadge status={d.status} label={d.status === "borrador" ? draftLabel : undefined} />
                       </td>
                       {canUpdate && (
                         <td className="px-2 py-3">

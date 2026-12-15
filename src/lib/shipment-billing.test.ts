@@ -36,6 +36,12 @@ function carrier(): BillingCarrier {
 }
 
 describe("planShipmentBilling", () => {
+  it("retiene el 4 % solo sobre el flete: los adicionales llevan el 16 % completo", () => {
+    // Flete 30,000 (12 % neto = 3,600) + adicionales 10,000 (16 % = 1,600).
+    const p = planShipmentBilling({ ...shipment, extraCost: 10000 }, null, carrier()).payable.plan;
+    expect(p).toMatchObject({ subtotal: 40000, iva: 6400, ivaWithheld: 1200, total: 45200 });
+  });
+
   it("arma la factura al cliente y la cuenta por pagar con las tarifas", () => {
     const client = { id: "k1", name: "Aceros del Bajío", legalName: "Aceros del Bajío SA de CV", rfc: "ABA010101AB1", taxRegime: "601", fiscalZip: "44100", cfdiUse: "G03" };
     const p = planShipmentBilling(shipment, client, carrier());

@@ -921,6 +921,8 @@ model Shipment {
   financeIncident      String?  @map("finance_incident")
   /// Tipos de incidencia financiera (valores del catálogo con scope "financiera").
   financeIncidentTypes String[] @default([]) @map("finance_incident_types")
+  /// Comentarios de la incidencia financiera.
+  financeIncidentComments String? @map("finance_incident_comments")
   /// Tarifa de venta (precio al cliente) y de compra (precio del transportista),
   /// en pesos. Solo las capturan dirección y quien ve Finanzas; al cerrar el
   /// embarque pasan al registro de finanzas.

@@ -19,7 +19,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       cartaPorte: cartaPorteSnapshot(ctx.shipment, ctx.carrier),
       clientFound: ctx.client !== null,
       carrierFound: ctx.carrier !== null,
-      documents: ctx.documents,
+      // Cuándo se pagaría si se programa hoy, y cuándo vence lo ya programado.
+      payableDueDate: addDays(companyDateKey(), ctx.carrier?.paymentDays ?? 30),
+      paymentDays: ctx.carrier?.paymentDays ?? 30,
+      documents: ctx.documents.map((d) => ({ ...d, dueDate: d.dueDate.toISOString().slice(0, 10) })),
     });
   } catch (e) {
     return failure(e, "shipment billing GET");
