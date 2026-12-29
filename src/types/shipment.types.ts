@@ -30,6 +30,7 @@ export interface Shipment {
   cartaPorte?: CartaPorte | null;
   incident: string | null;
   incidentType: string | null;
+  incidentTypes: string[];
   status: ShipmentStatus;
   /** Tarifas en pesos. Ausentes si quien consulta no puede ver Finanzas. */
   sale?: number | null;
@@ -59,6 +60,8 @@ export interface ShipmentFormData {
   destinationAddress: string;
   incident: string;
   incidentType: string;
+  /** Varios tipos; si viene, manda sobre incidentType. */
+  incidentTypes?: string[];
   status: ShipmentStatus;
   /** Solo los manda quien puede capturar tarifas. */
   sale?: string;

@@ -36,7 +36,8 @@ const s = StyleSheet.create({
   page: { paddingTop: 28, paddingBottom: 48, paddingHorizontal: 40, fontFamily: "Helvetica", fontSize: 9.5, color: COLORS.text, textTransform: "uppercase" },
   bar: { position: "absolute", top: 0, left: 0, right: 0, height: 6, backgroundColor: COLORS.blue },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 },
-  logo: { width: 120, height: 56, objectFit: "contain" },
+  // El PNG del logo es cuadrado y trae aire alrededor: se dibuja grande y los márgenes negativos le quitan el aire.
+  logo: { width: 170, height: 170, objectFit: "contain", marginTop: -42, marginBottom: -42, marginLeft: -12 },
   headRight: { alignItems: "flex-end" },
   title: { fontSize: 15, fontFamily: "Helvetica-Bold", color: COLORS.blue, textTransform: "uppercase" },
   folio: { fontSize: 11, fontFamily: "Helvetica-Bold", marginTop: 3 },
@@ -57,7 +58,9 @@ const s = StyleSheet.create({
   tr: { flexDirection: "row", paddingVertical: 6, paddingHorizontal: 8, borderTopWidth: 0.5, borderTopColor: COLORS.border },
   concept: { flex: 1 },
   amount: { width: 110, textAlign: "right" },
-  totals: { alignSelf: "flex-end", width: 230, marginTop: 6 },
+  totals: { alignSelf: "flex-end", width: 290, marginTop: 6 },
+  totalHead: { fontSize: 7.5, fontFamily: "Helvetica-Bold", color: COLORS.blue, marginTop: 5, paddingTop: 4, borderTopWidth: 0.5, borderTopColor: COLORS.border },
+  totalStrong: { fontFamily: "Helvetica-Bold" },
   totalRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 3 },
   grand: { flexDirection: "row", justifyContent: "space-between", marginTop: 3, paddingTop: 5, borderTopWidth: 0.8, borderTopColor: COLORS.text },
   grandText: { fontSize: 11, fontFamily: "Helvetica-Bold" },
@@ -73,6 +76,13 @@ export function PurchaseOrderPdf({ data, logoUrl }: { data: PurchaseOrderData; l
   // Flete: 16 % de IVA menos 4 % de retención (12 %). Adicionales: 16 %.
   const t = carrierPayTotals(data.baseCost, data.extras.reduce((sum, x) => sum + x.amount, 0));
   const folio = data.eco ? `OC ${pdfUpper(data.eco)}` : "Orden de compra";
+  const ivaFreight = Math.round((t.iva - t.ivaExtras) * 100) / 100;
+  const line = (label: string, value: string, strong = false) => (
+    <View style={s.totalRow}>
+      <Text style={strong ? s.totalStrong : undefined}>{label}</Text>
+      <Text style={strong ? s.totalStrong : undefined}>{value}</Text>
+    </View>
+  );
   const field = (label: string, value: string) => (
     <View style={s.cell}>
       <Text style={s.label}>{label}</Text>
@@ -145,23 +155,28 @@ export function PurchaseOrderPdf({ data, logoUrl }: { data: PurchaseOrderData; l
               </View>
             ))}
           </View>
+          {/* Desglose: el flete lleva IVA 16 % menos 4 % de retención; los adicionales, 16 % sin retención. */}
           <View style={s.totals}>
-            <View style={s.totalRow}>
-              <Text>Subtotal</Text>
-              <Text>{money(t.subtotal)}</Text>
-            </View>
-            <View style={s.totalRow}>
-              <Text>IVA flete 12% (16% - 4% ret.)</Text>
-              <Text>{money(t.ivaFreightNet)}</Text>
-            </View>
+            <Text style={[s.totalHead, { borderTopWidth: 0, marginTop: 0 }]}>Flete</Text>
+            {line("Importe del flete", money(t.freight))}
+            {line("IVA 16%", money(ivaFreight))}
+            {line("Retención de IVA 4%", `-${money(t.ivaWithheld)}`)}
+            {/* Sin adicionales, el flete ya es todo el desglose: no se repite en un resumen. */}
             {t.extras > 0 && (
-              <View style={s.totalRow}>
-                <Text>IVA adicionales 16%</Text>
-                <Text>{money(t.ivaExtras)}</Text>
-              </View>
+              <>
+                {line("Total del flete", money(t.freight + ivaFreight - t.ivaWithheld), true)}
+                <Text style={s.totalHead}>Adicionales</Text>
+                {line("Importe de adicionales", money(t.extras))}
+                {line("IVA 16%", money(t.ivaExtras))}
+                {line("Total de adicionales", money(t.extras + t.ivaExtras), true)}
+                <Text style={s.totalHead}>Resumen</Text>
+                {line("Subtotal", money(t.subtotal))}
+                {line("IVA 16%", money(t.iva))}
+                {line("Retención de IVA 4%", `-${money(t.ivaWithheld)}`)}
+              </>
             )}
             <View style={s.grand}>
-              <Text style={s.grandText}>Total</Text>
+              <Text style={s.grandText}>Total a pagar</Text>
               <Text style={s.grandText}>{money(t.total)} MXN</Text>
             </View>
           </View>

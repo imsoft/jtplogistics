@@ -30,3 +30,13 @@ export function getIncidentSelectOptions(incident: string) {
   if (isStandard) return [...INCIDENT_YES_NO_OPTIONS];
   return [{ value: v, label: formatIncidentYesNo(v) || v }, ...INCIDENT_YES_NO_OPTIONS];
 }
+
+/**
+ * Tipos de incidencia que quedan guardados: sin repetir y en el orden en que
+ * se eligieron; sin incidencia, ninguno. Acepta la lista o un solo tipo.
+ */
+export function resolveIncidentTypes(incident: string | null | undefined, raw: unknown): string[] {
+  if (!incidentAllowsIncidentType(incident ?? "")) return [];
+  const list = Array.isArray(raw) ? raw : raw == null ? [] : [raw];
+  return [...new Set(list.filter((t): t is string => typeof t === "string").map((t) => t.trim()).filter(Boolean))].slice(0, 20);
+}

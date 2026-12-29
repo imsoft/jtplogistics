@@ -144,6 +144,7 @@ export default async function UserProfilePage({
       <ProfileHero
         backHref={backHref}
         initials={initials}
+        image={user.image}
         title={displayName}
         subtitle={user.profile?.legalName && user.profile.legalName !== displayName ? user.profile.legalName : user.profile?.commercialName ? user.name : undefined}
         chips={

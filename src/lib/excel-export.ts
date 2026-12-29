@@ -136,7 +136,7 @@ export function shipmentsToExcelAoa(
     fmtDateEs(s.deliveryDate),
     s.legalName ?? "",
     s.comments ?? "",
-    s.incidentType ? getIncidentTypeLabel(s.incidentType, incidentTypes) : "",
+    (s.incidentTypes?.length ? s.incidentTypes : s.incidentType ? [s.incidentType] : []).map((t) => getIncidentTypeLabel(t, incidentTypes)).join(", "),
     s.phone ?? "",
     s.incident ? formatIncidentYesNo(s.incident) : "",
     ...(withSale ? [s.sale ?? ""] : []),

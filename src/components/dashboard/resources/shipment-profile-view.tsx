@@ -11,7 +11,7 @@ import { useResourceEdit } from "@/hooks/use-resource-edit";
 import { useUnitTypes } from "@/hooks/use-unit-types";
 import { useIncidentTypes } from "@/hooks/use-incident-types";
 import { useCollaboratorPermissions } from "@/hooks/use-collaborator-permissions";
-import { IncidentTypeBadge } from "@/components/dashboard/resources/incident-type-badge";
+import { IncidentTypeBadges, shipmentIncidentTypes } from "@/components/dashboard/resources/incident-type-badge";
 import { formatIncidentYesNo, incidentAllowsIncidentType } from "@/lib/incident-yes-no";
 import { formatPhone } from "@/lib/utils";
 import { SHIPMENT_STATUS_CONFIG, shipmentStatusDisplay } from "@/components/dashboard/resources/shipments-table";
@@ -93,7 +93,7 @@ export function ShipmentProfileView({ panel }: { panel: "admin" | "collaborator"
         <ProfileStat
           label="Incidencia"
           value={<span className="text-2xl">{shipment.incident ? formatIncidentYesNo(shipment.incident) : "—"}</span>}
-          extra={hadIncident && shipment.incidentType ? <IncidentTypeBadge value={shipment.incidentType} types={incidentTypes} /> : undefined}
+          extra={hadIncident && shipmentIncidentTypes(shipment).length > 0 ? <IncidentTypeBadges values={shipmentIncidentTypes(shipment)} types={incidentTypes} /> : undefined}
           hint={!shipment.incident ? "Sin registrar" : hadIncident ? undefined : "Sin incidencias"}
         />
       </ProfileStats>
@@ -156,7 +156,7 @@ export function ShipmentProfileView({ panel }: { panel: "admin" | "collaborator"
 
             <ProfileSection title="Incidencia y comentarios">
               <ProfileField label="Incidencia" value={shipment.incident ? formatIncidentYesNo(shipment.incident) : null} />
-              {shipment.incidentType && <ProfileField label="Tipo de incidencia" value={<IncidentTypeBadge value={shipment.incidentType} types={incidentTypes} />} />}
+              {shipmentIncidentTypes(shipment).length > 0 && <ProfileField label="Tipos de incidencia" value={<IncidentTypeBadges values={shipmentIncidentTypes(shipment)} types={incidentTypes} />} />}
               <ProfileField label="Comentarios" value={shipment.comments ? <span className="font-medium whitespace-pre-wrap">{shipment.comments}</span> : null} />
             </ProfileSection>
           </>

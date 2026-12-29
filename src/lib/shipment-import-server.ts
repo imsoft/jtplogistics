@@ -41,6 +41,7 @@ export async function importShipmentSheets(
         });
         return {
           ...text,
+          incidentTypes: text.incidentType ? [text.incidentType] : [],
           reference: r.reference,
           pickupDate: day(r.pickupDate),
           deliveryDate: day(r.deliveryDate),

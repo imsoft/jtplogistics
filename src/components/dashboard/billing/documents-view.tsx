@@ -33,9 +33,18 @@ import {
   useBankAccounts,
   type BillingDocument,
 } from "./billing-shared";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { AppSelect } from "@/components/ui/app-select";
 import { ExportableTable } from "@/components/dashboard/export/exportable-table";
 
 type Filter = "abiertas" | "todas" | DocumentStatus;
+
+/** Fecha con la que se arma un corte. */
+type CutDate = "dueDate" | "issueDate";
+const CUT_DATE_OPTIONS = [
+  { value: "dueDate", label: "Fecha de pago" },
+  { value: "issueDate", label: "Fecha de la factura" },
+];
 
 /**
  * Cuentas por cobrar (facturas a clientes) o por pagar (facturas de
@@ -63,6 +72,11 @@ export function DocumentsView({
   const [batch, setBatch] = useState<BillingDocument[] | null>(null);
   // Por omisión: lo abierto y los últimos meses. El historial completo, a petición.
   const [fullHistory, setFullHistory] = useState(false);
+  // Corte: rango de fechas que acota la lista y saca el resumen por proveedor.
+  const [cutFrom, setCutFrom] = useState("");
+  const [cutTo, setCutTo] = useState("");
+  const [cutBy, setCutBy] = useState<CutDate>("dueDate");
+  const hasCut = Boolean(cutFrom || cutTo);
   const accounts = useBankAccounts();
   const today = todayKey();
 
@@ -106,10 +120,34 @@ export function DocumentsView({
     return (docs ?? []).filter((d) => {
       if (filter === "abiertas" && !isOpen(d)) return false;
       if (filter !== "abiertas" && filter !== "todas" && d.status !== filter) return false;
+      const day = (d[cutBy] ?? "").slice(0, 10);
+      if (cutFrom && day < cutFrom) return false;
+      if (cutTo && day > cutTo) return false;
       if (!q) return true;
       return [d.partyName, d.partyRfc, folioLabel(d), d.uuid, d.concept, d.reference].some((v) => normalizeSearch(v ?? "").includes(q));
     });
-  }, [docs, search, filter, isOpen]);
+  }, [docs, search, filter, isOpen, cutBy, cutFrom, cutTo]);
+
+  /** Resumen del corte: lo que hay en la lista, por proveedor y moneda. */
+  const cut = useMemo(() => {
+    const groups = new Map<string, { party: string; currency: Currency; count: number; total: number; balance: number }>();
+    const totals: Record<Currency, { count: number; total: number; balance: number }> = { MXN: { count: 0, total: 0, balance: 0 }, USD: { count: 0, total: 0, balance: 0 } };
+    for (const d of visible) {
+      if (d.status === "cancelada") continue;
+      const key = `${d.partyName.trim().toLowerCase()}|${d.currency}`;
+      const g = groups.get(key) ?? { party: d.partyName, currency: d.currency, count: 0, total: 0, balance: 0 };
+      // Lo programado a pago todavía no tiene saldo: cuenta su total.
+      const owed = d.status === "borrador" ? d.total : d.balance;
+      g.count += 1;
+      g.total = r2(g.total + d.total);
+      g.balance = r2(g.balance + owed);
+      groups.set(key, g);
+      totals[d.currency].count += 1;
+      totals[d.currency].total = r2(totals[d.currency].total + d.total);
+      totals[d.currency].balance = r2(totals[d.currency].balance + owed);
+    }
+    return { rows: [...groups.values()].sort((a, b) => b.balance - a.balance), totals };
+  }, [visible]);
 
   if (docs === null) {
     return (
@@ -199,6 +237,71 @@ export function DocumentsView({
         )}
         {chip("todas", "Todas", docs.length)}
       </div>
+
+      {kind === "payable" && (
+        <Card className="py-0">
+          <CardContent className="space-y-3 p-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+              <div className="space-y-1.5">
+                <Label htmlFor="billing-cut-range">Corte por fechas</Label>
+                <DateRangePicker
+                  id="billing-cut-range"
+                  from={cutFrom}
+                  to={cutTo}
+                  onChange={(from, to) => {
+                    setCutFrom(from);
+                    setCutTo(to);
+                    // Un corte puede abarcar meses viejos: hace falta el historial completo.
+                    if (from || to) setFullHistory(true);
+                  }}
+                />
+              </div>
+              <div className="space-y-1.5 sm:w-56">
+                <Label>Se toma por</Label>
+                <AppSelect value={cutBy} onValueChange={(v) => setCutBy(v as CutDate)} options={CUT_DATE_OPTIONS} />
+              </div>
+            </div>
+            {!hasCut ? (
+              <p className="text-muted-foreground text-xs">Elige un rango para sacar el corte: la lista se acota a esas fechas y sale el resumen por proveedor.</p>
+            ) : cut.rows.length === 0 ? (
+              <p className="text-muted-foreground text-sm">No hay cuentas por pagar en ese rango con los filtros elegidos.</p>
+            ) : (
+              <ExportableTable title="Corte de cuentas por pagar" subtitle={`${cutFrom ? `Del ${shortDay(cutFrom)}` : "Hasta"}${cutTo ? `${cutFrom ? " al" : ""} ${shortDay(cutTo)}` : " en adelante"} · por ${cutBy === "dueDate" ? "fecha de pago" : "fecha de la factura"}`}>
+                <div className="w-full overflow-x-auto rounded-md border">
+                  <table className="w-full min-w-max text-sm md:min-w-0">
+                    <thead>
+                      <tr className="bg-muted/40 border-b">
+                        <th className="px-4 py-2 text-left font-medium">Proveedor</th>
+                        <th className="px-4 py-2 text-right font-medium">Facturas</th>
+                        <th className="px-4 py-2 text-right font-medium">Total</th>
+                        <th className="px-4 py-2 text-right font-medium">Por pagar</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {cut.rows.map((g) => (
+                        <tr key={`${g.party}|${g.currency}`} className="border-b">
+                          <td className="px-4 py-2"><span className="block max-w-72 truncate" title={g.party}>{g.party}</span></td>
+                          <td className="px-4 py-2 text-right tabular-nums">{g.count}</td>
+                          <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">{money(g.total, g.currency)}</td>
+                          <td className="px-4 py-2 text-right font-medium whitespace-nowrap tabular-nums">{money(g.balance, g.currency)}</td>
+                        </tr>
+                      ))}
+                      {(["MXN", "USD"] as Currency[]).filter((c) => cut.totals[c].count > 0).map((c) => (
+                        <tr key={c} className="bg-muted/40 font-semibold last:border-0">
+                          <td className="px-4 py-2">Total del corte ({c})</td>
+                          <td className="px-4 py-2 text-right tabular-nums">{cut.totals[c].count}</td>
+                          <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">{money(cut.totals[c].total, c)}</td>
+                          <td className="px-4 py-2 text-right whitespace-nowrap tabular-nums">{money(cut.totals[c].balance, c)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </ExportableTable>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
       {!fullHistory && (
         <p className="text-muted-foreground text-xs">

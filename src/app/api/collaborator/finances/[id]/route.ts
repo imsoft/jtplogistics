@@ -28,6 +28,7 @@ function toDetail(
     comments: string | null;
     incident: string | null;
     incidentType: string | null;
+    incidentTypes: string[];
     financeIncident?: string | null;
     financeIncidentTypes?: string[];
     financeIncidentComments?: string | null;
@@ -73,6 +74,7 @@ function toDetail(
     comments: shipment.comments,
     incident: shipment.incident,
     incidentType: shipment.incidentType,
+    incidentTypes: shipment.incidentTypes,
     financeIncident: shipment.financeIncident ?? null,
     financeIncidentTypes: shipment.financeIncidentTypes ?? [],
     financeIncidentComments: shipment.financeIncidentComments ?? null,

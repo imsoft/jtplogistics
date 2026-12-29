@@ -16,7 +16,7 @@ const CP_FORMAT = {
 function extrasText(v: unknown): string {
   return readExtraCosts(v).map((x) => `${x.concept} $${x.sale ?? 0}/$${x.cost ?? 0}`).join("; ");
 }
-import { incidentAllowsIncidentType } from "@/lib/incident-yes-no";
+import { resolveIncidentTypes } from "@/lib/incident-yes-no";
 import { adminHandler } from "@/lib/api-handler";
 import { logAudit, diffObjects } from "@/lib/audit-log";
 import { shipmentDeleteBlock, shipmentLockReason, LOCK_TEXT, statusChangeAllowed } from "@/lib/shipment-lock";
@@ -47,6 +47,7 @@ function toJson(s: {
   cartaPorte?: unknown;
   incident: string | null;
   incidentType: string | null;
+  incidentTypes: string[];
   sale?: number | null;
   cost?: number | null;
   deliveryOutcome?: string | null;
@@ -76,6 +77,7 @@ function toJson(s: {
     cartaPorte: s.cartaPorte ? readCartaPorte(s.cartaPorte) : null,
     incident: s.incident,
     incidentType: s.incidentType,
+    incidentTypes: s.incidentTypes,
     sale: s.sale ?? null,
     cost: s.cost ?? null,
     deliveryOutcome: s.deliveryOutcome ?? null,
@@ -117,7 +119,7 @@ const SHIPMENT_LABELS: Record<string, string> = {
   extraCosts: "Costos extra",
   cartaPorte: "Carta porte",
   incident: "Incidencia",
-  incidentType: "Tipo de incidencia",
+  incidentTypes: "Tipos de incidencia",
   status: "Estado",
   sale: "Tarifa de venta",
   cost: "Tarifa de compra",
@@ -192,10 +194,13 @@ export function PATCH(
       data.cartaPorte = cartaPorteForDb((body as Record<string, unknown>).cartaPorte) ?? Prisma.DbNull;
     }
     if (incident !== undefined) data.incident = (incident as string)?.trim() || null;
-    if (incidentType !== undefined) data.incidentType = (incidentType as string)?.trim() || null;
-    // Sin incidencia no hay tipo de incidencia (con la incidencia que quede guardada).
+    // Sin incidencia no hay tipos (con la incidencia que quede guardada). Llegan
+    // como lista (incidentTypes) o, de pantallas viejas, uno solo (incidentType).
     const finalIncident = incident !== undefined ? (data.incident as string | null) : shipment.incident;
-    if (!incidentAllowsIncidentType(finalIncident ?? "")) data.incidentType = null;
+    const bodyTypes = (body as Record<string, unknown>).incidentTypes;
+    const nextTypes = resolveIncidentTypes(finalIncident, bodyTypes !== undefined ? bodyTypes : incidentType !== undefined ? incidentType : shipment.incidentTypes);
+    data.incidentTypes = nextTypes;
+    data.incidentType = nextTypes[0] ?? null;
     if (status !== undefined) {
       if (isShipmentStatus(status)) data.status = status;
     }

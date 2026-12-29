@@ -917,6 +917,8 @@ model Shipment {
   comments       String?        @map("comments")
   incident       String?        @map("incident")
   incidentType   String?        @map("incident_type")
+  /// Tipos de incidencia operativa (varios). El primero se repite en incidentType.
+  incidentTypes  String[]       @default([]) @map("incident_types")
   /// Incidencia financiera (la registra Finanzas): "si", "no" o vacío.
   financeIncident      String?  @map("finance_incident")
   /// Tipos de incidencia financiera (valores del catálogo con scope "financiera").

@@ -5,7 +5,7 @@ import { removeItem, useConfirm } from "@/components/ui/confirm-provider";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Building2, CalendarClock, Check, CheckCircle2, Circle, CircleDollarSign, FileText, Loader2, Package, Receipt, Truck } from "lucide-react";
+import { Building2, CalendarClock, Send, Check, CheckCircle2, Circle, CircleDollarSign, FileText, Loader2, Package, Receipt, Truck } from "lucide-react";
 import { ProfileChip, ProfileHero, ProfileQuickFact, ProfileStat, ProfileStats } from "@/components/dashboard/profile/profile-ui";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -17,8 +17,11 @@ import { useUnitTypes } from "@/hooks/use-unit-types";
 import { INCIDENT_YES_NO_OPTIONS, formatIncidentYesNo } from "@/lib/incident-yes-no";
 import { incidentBadgeClass } from "@/lib/constants/incident-colors";
 import { AppSelect } from "@/components/ui/app-select";
-import { IncidentTypeBadge } from "@/components/dashboard/resources/incident-type-badge";
+import { IncidentTypeBadge, IncidentTypeBadges, shipmentIncidentTypes } from "@/components/dashboard/resources/incident-type-badge";
 import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { carrierPayTotals } from "@/lib/billing";
 import { formatMxn, formatPhone } from "@/lib/utils";
 import { shipmentStatusDisplay } from "@/components/dashboard/resources/shipments-table";
@@ -167,11 +170,13 @@ export function FinanceDetailView({ panel, canMarkEvidence }: { panel: "admin" |
       <ProfileStats>
         <ProfileStat label="Venta" value={<span className="text-2xl">{money(row.sale) ?? "—"}</span>} hint={row.sale != null ? "Total al cliente" : "Sin tarifa de venta"} />
         <ProfileStat label="Compra" value={<span className="text-2xl">{money(row.cost) ?? "—"}</span>} hint={row.cost != null ? "Total al transportista" : "Sin tarifa de compra"} />
-        <ProfileStat
-          label="Utilidad"
-          value={<span className={profit != null && profit < 0 ? "text-destructive text-2xl" : "text-2xl"}>{profit != null ? `${profit < 0 ? "-" : ""}$${formatMxn(Math.abs(profit))}` : "—"}</span>}
-          hint={margin != null ? `${margin} % de la venta` : "Faltan tarifas para calcularla"}
-        />
+        {panel === "admin" && (
+          <ProfileStat
+            label="Utilidad"
+            value={<span className={profit != null && profit < 0 ? "text-destructive text-2xl" : "text-2xl"}>{profit != null ? `${profit < 0 ? "-" : ""}$${formatMxn(Math.abs(profit))}` : "—"}</span>}
+            hint={margin != null ? `${margin} % de la venta` : "Faltan tarifas para calcularla"}
+          />
+        )}
         <ProfileStat label="Entrega" value={<span className="text-2xl">{row.deliveryDate ? shortDate(row.deliveryDate) : "—"}</span>} hint={row.pickupDate ? `Recolección: ${shortDate(row.pickupDate)}` : undefined} />
       </ProfileStats>
 
@@ -344,7 +349,7 @@ export function FinanceDetailView({ panel, canMarkEvidence }: { panel: "admin" |
           <CardContent className="px-4 pb-4">
             <p className="text-muted-foreground mb-2 text-xs">Se captura en Embarques y cuenta en la calificación del transportista.</p>
             <InfoRow label="Incidencia" value={row.incident ? formatIncidentYesNo(row.incident) : null} />
-            <InfoRow label="Tipo de incidencia" value={row.incidentType ? <IncidentTypeBadge value={row.incidentType} types={incidentTypes} /> : null} />
+            <InfoRow label="Tipos de incidencia" value={shipmentIncidentTypes(row).length > 0 ? <IncidentTypeBadges values={shipmentIncidentTypes(row)} types={incidentTypes} /> : null} />
             <InfoRow label="Comentarios" value={row.comments} />
           </CardContent>
         </Card>
@@ -491,38 +496,59 @@ function InvoiceAction({ shipmentId, panel }: { shipmentId: string; panel: "admi
   );
 }
 
-/** "Generar orden de compra": PDF para el transportista con la tarifa de compra. */
+/** Arma el PDF de la orden de compra; null (con aviso) si faltan datos. */
+async function buildPurchaseOrder(row: FinanceShipmentDetail, unitLabel: string | null): Promise<Blob | null> {
+  const baseCost = row.baseCost ?? row.cost;
+  if (!row.legalName?.trim() || baseCost == null) {
+    toast.error("Para la orden de compra faltan el transportista o la tarifa de compra.");
+    return null;
+  }
+  const data: PurchaseOrderData = {
+    eco: row.eco ?? "",
+    legalName: row.legalName,
+    client: row.client ?? "",
+    product: row.product ?? "",
+    unit: unitLabel ?? "",
+    pickupDate: row.pickupDate ?? "",
+    deliveryDate: row.deliveryDate ?? "",
+    origin: row.origin ?? "",
+    destination: row.destination ?? "",
+    originAddress: row.originAddress ?? "",
+    destinationAddress: row.destinationAddress ?? "",
+    operatorName: row.operatorName ?? "",
+    truck: row.truck ?? "",
+    trailer: row.trailer ?? "",
+    baseCost,
+    extras: (row.extraCosts ?? []).filter((x) => x.cost).map((x) => ({ concept: x.concept, amount: x.cost! })),
+  };
+  const [{ pdf }, { PurchaseOrderPdf }] = await Promise.all([import("@react-pdf/renderer"), import("./purchase-order-pdf")]);
+  return pdf(<PurchaseOrderPdf data={data} logoUrl={`${window.location.origin}/images/logo/jtp-logistics.png`} />).toBlob();
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+/** Orden de compra para el transportista: descargarla en PDF o mandársela por correo. */
 function PurchaseOrderButton({ row, unitLabel }: { row: FinanceShipmentDetail; unitLabel: string | null }) {
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"pdf" | "mail" | null>(null);
+  const [pdfBase64, setPdfBase64] = useState<string | null>(null);
+  const [to, setTo] = useState("");
+  const [message, setMessage] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ to: string; fellBack: boolean; replyTo: string } | null>(null);
 
   async function generate() {
-    const baseCost = row.baseCost ?? row.cost;
-    if (!row.legalName?.trim() || baseCost == null) {
-      toast.error("Para la orden de compra faltan el transportista o la tarifa de compra.");
-      return;
-    }
-    setBusy(true);
+    setBusy("pdf");
     try {
-      const data: PurchaseOrderData = {
-        eco: row.eco ?? "",
-        legalName: row.legalName,
-        client: row.client ?? "",
-        product: row.product ?? "",
-        unit: unitLabel ?? "",
-        pickupDate: row.pickupDate ?? "",
-        deliveryDate: row.deliveryDate ?? "",
-        origin: row.origin ?? "",
-        destination: row.destination ?? "",
-        originAddress: row.originAddress ?? "",
-        destinationAddress: row.destinationAddress ?? "",
-        operatorName: row.operatorName ?? "",
-        truck: row.truck ?? "",
-        trailer: row.trailer ?? "",
-        baseCost,
-        extras: (row.extraCosts ?? []).filter((x) => x.cost).map((x) => ({ concept: x.concept, amount: x.cost! })),
-      };
-      const [{ pdf }, { PurchaseOrderPdf }] = await Promise.all([import("@react-pdf/renderer"), import("./purchase-order-pdf")]);
-      const blob = await pdf(<PurchaseOrderPdf data={data} logoUrl={`${window.location.origin}/images/logo/jtp-logistics.png`} />).toBlob();
+      const blob = await buildPurchaseOrder(row, unitLabel);
+      if (!blob) return;
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -533,14 +559,113 @@ function PurchaseOrderButton({ row, unitLabel }: { row: FinanceShipmentDetail; u
       console.error(e);
       toast.error("No se pudo generar la orden de compra.");
     } finally {
-      setBusy(false);
+      setBusy(null);
+    }
+  }
+
+  /** Arma el PDF y propone el correo del transportista antes de abrir el diálogo. */
+  async function openMail() {
+    setBusy("mail");
+    setError(null);
+    setSent(null);
+    try {
+      const blob = await buildPurchaseOrder(row, unitLabel);
+      if (!blob) return;
+      const suggested = (await fetch(`/api/finances/${row.id}/purchase-order`).then((r) => (r.ok ? r.json() : null)).catch(() => null)) as { to?: string | null } | null;
+      setTo(suggested?.to ?? "");
+      setPdfBase64(await blobToBase64(blob));
+    } catch (e) {
+      console.error(e);
+      toast.error("No se pudo preparar la orden de compra.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function send() {
+    if (!pdfBase64) return;
+    if (!to.trim()) {
+      setError("Escribe el correo del transportista.");
+      return;
+    }
+    setError(null);
+    setSending(true);
+    try {
+      const res = await fetch(`/api/finances/${row.id}/purchase-order`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: to.trim(), message: message.trim(), pdfBase64 }),
+      });
+      const d = (await res.json().catch(() => ({}))) as { error?: string; to?: string; fellBack?: boolean; replyTo?: string };
+      if (!res.ok) {
+        setError(d.error ?? "No se pudo enviar la orden de compra.");
+        return;
+      }
+      setSent({ to: d.to ?? to.trim(), fellBack: Boolean(d.fellBack), replyTo: d.replyTo ?? "" });
+      setMessage("");
+    } catch {
+      setError("No se pudo enviar la orden de compra.");
+    } finally {
+      setSending(false);
     }
   }
 
   return (
-    <Button variant="outline" onClick={generate} disabled={busy}>
-      {busy ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}
-      Generar orden de compra
-    </Button>
+    <>
+      <Button variant="outline" onClick={generate} disabled={busy !== null}>
+        {busy === "pdf" ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}
+        Generar orden de compra
+      </Button>
+      <Button variant="outline" onClick={openMail} disabled={busy !== null}>
+        {busy === "mail" ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+        Enviar orden por correo
+      </Button>
+
+      <Dialog open={pdfBase64 !== null} onOpenChange={(open) => !open && setPdfBase64(null)}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Enviar orden de compra{row.eco ? ` · ${row.eco}` : ""}</DialogTitle>
+            <DialogDescription>Se manda al transportista con el PDF adjunto. Las respuestas te llegan a ti.</DialogDescription>
+          </DialogHeader>
+          {sent ? (
+            <div className="space-y-2 text-sm">
+              <p className="font-medium">
+                Orden enviada a <span className="text-email">{sent.to}</span>.
+              </p>
+              {sent.fellBack && (
+                <p className="text-muted-foreground text-xs">
+                  Salió desde el correo de la plataforma; las respuestas llegan a <span className="text-email">{sent.replyTo}</span>.
+                </p>
+              )}
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="po-email-to">Correo del transportista</Label>
+                <Input id="po-email-to" type="email" autoComplete="off" value={to} onChange={(e) => setTo(e.target.value)} className="text-email" />
+                <p className="text-muted-foreground text-xs">Se propone el correo con el que está dado de alta; puedes cambiarlo.</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="po-email-message">Mensaje</Label>
+                <Textarea id="po-email-message" rows={3} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} />
+                <p className="text-muted-foreground text-xs">Opcional. Va en el correo, antes de tu firma.</p>
+              </div>
+              {error && <p className="text-destructive text-sm">{error}</p>}
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => setPdfBase64(null)}>
+              {sent ? "Cerrar" : "Cancelar"}
+            </Button>
+            {!sent && (
+              <Button type="button" onClick={send} disabled={sending}>
+                {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
+                Enviar
+              </Button>
+            )}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

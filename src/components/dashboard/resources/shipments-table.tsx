@@ -22,10 +22,14 @@ import { sortByEco } from "@/lib/shipment-filters";
 import { formatIncidentYesNo, incidentAllowsIncidentType } from "@/lib/incident-yes-no";
 import { getIncidentTypeLabel } from "@/lib/incident-type-label";
 import { useIncidentTypes } from "@/hooks/use-incident-types";
-import { IncidentTypeBadge } from "@/components/dashboard/resources/incident-type-badge";
+import { IncidentTypeBadges, shipmentIncidentTypes } from "@/components/dashboard/resources/incident-type-badge";
+import { IncidentRatingDialog } from "@/components/dashboard/resources/incident-rating-dialog";
 import type { Shipment, ShipmentStatus } from "@/types/shipment.types";
-import { ChevronDown, FileText, ImageDown, Loader2, MoreVertical, Trash2 } from "lucide-react";
-import { trackingFileName } from "@/lib/shipment-tracking";
+import { ChevronDown, FileText, ImageDown, Loader2, MoreVertical, Star, Trash2 } from "lucide-react";
+import { trackingFileName, type TrackingCard } from "@/lib/shipment-tracking";
+
+/** Máximo de embarques en un solo seguimiento (igual que en el servidor). */
+const TRACKING_MAX = 25;
 import { TrackingImageDialog, type TrackingPreview } from "@/components/dashboard/resources/tracking-image-dialog";
 import { SHIPMENT_STATUSES, SHIPMENT_STATUS_GROUPS } from "@/lib/shipment-statuses";
 import {
@@ -144,7 +148,7 @@ function getColumns(incidentTypes: { value: string; label: string; color?: strin
     {
       id: "search",
       accessorFn: (row) => {
-        const itLabel = getIncidentTypeLabel(row.incidentType, incidentTypes);
+        const itLabel = shipmentIncidentTypes(row).map((t) => getIncidentTypeLabel(t, incidentTypes)).join(" ");
         return `${row.eco ?? ""} ${row.client ?? ""} ${row.legalName ?? ""} ${row.origin ?? ""} ${row.destination ?? ""} ${row.product ?? ""} ${row.truck ?? ""} ${row.trailer ?? ""} ${row.unit ?? ""} ${row.phone ?? ""} ${row.comments ?? ""} ${row.incident ?? ""} ${row.incidentType ?? ""} ${itLabel}`;
       },
       filterFn: "fuzzy",
@@ -295,10 +299,10 @@ function getColumns(incidentTypes: { value: string; label: string; color?: strin
     {
       accessorKey: "incidentType",
       meta: { className: "hidden @5xl/table:table-cell" },
-      header: ({ column }) => <SortableColumnHeader column={column} title="Tipo de incidencia" />,
+      header: ({ column }) => <SortableColumnHeader column={column} title="Tipos de incidencia" />,
       cell: ({ row }) => {
         // Cada tipo con el color que se le eligió en "Tipos de incidencia".
-        return <IncidentTypeBadge value={row.getValue<string | null>("incidentType")} types={incidentTypes} />;
+        return <IncidentTypeBadges values={shipmentIncidentTypes(row.original)} types={incidentTypes} />;
       },
     },
     {
@@ -489,7 +493,85 @@ export function ShipmentsTable({
     }
   }, []);
 
+  // Varios embarques elegidos (se conservan al cambiar de página) para mandar
+  // un solo seguimiento en imagen o PDF.
+  const [picked, setPicked] = useState<{ id: string; eco: string | null }[]>([]);
+  const togglePicked = useCallback((shipment: Shipment) => {
+    setPicked((prev) => {
+      if (prev.some((p) => p.id === shipment.id)) return prev.filter((p) => p.id !== shipment.id);
+      if (prev.length >= TRACKING_MAX) {
+        toast.error(`Elige máximo ${TRACKING_MAX} embarques por seguimiento.`);
+        return prev;
+      }
+      return [...prev, { id: shipment.id, eco: shipment.eco }];
+    });
+  }, []);
+  const [boardBusy, setBoardBusy] = useState<"image" | "pdf" | null>(null);
+  const trackingBoard = useCallback(
+    async (format: "image" | "pdf") => {
+      if (picked.length === 0) return;
+      setBoardBusy(format);
+      const ids = picked.map((p) => p.id).join(",");
+      try {
+        const res = await fetch(`/api/shipments/tracking?ids=${ids}${format === "pdf" ? "&format=json" : ""}`);
+        if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "No se pudo generar el seguimiento.");
+        if (format === "image") {
+          const blob = await res.blob();
+          setTrackingPreview({ url: URL.createObjectURL(blob), blob, fileName: "seguimiento-embarques.png", eco: null, count: picked.length });
+          return;
+        }
+        const { cards } = (await res.json()) as { cards: TrackingCard[] };
+        const [{ pdf }, { TrackingPdf }] = await Promise.all([import("@react-pdf/renderer"), import("./tracking-pdf")]);
+        const blob = await pdf(<TrackingPdf cards={cards} logoUrl={`${window.location.origin}/images/logo/jtp-logistics.png`} />).toBlob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "seguimiento-embarques.pdf";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 2000);
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "No se pudo generar el seguimiento.");
+      } finally {
+        setBoardBusy(null);
+      }
+    },
+    [picked]
+  );
+
+  // Incidencias (varios tipos) y calificación del transportista, sin abrir el embarque.
+  const [rating, setRating] = useState<Shipment | null>(null);
+  const saveIncident = useCallback(
+    async (incident: string, types: string[]) => {
+      if (!rating) return;
+      const res = await fetch(`${endpoint}/${rating.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ incident, incidentTypes: types }),
+      });
+      if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "No se pudo guardar la incidencia.");
+    },
+    [endpoint, rating]
+  );
+
   const columns = useMemo(() => {
+    const select: ColumnDef<Shipment> = {
+      id: "select",
+      enableSorting: false,
+      enableHiding: false,
+      header: () => <span className="sr-only">Elegir para seguimiento</span>,
+      cell: ({ row }) => (
+        // El clic no debe abrir el embarque.
+        <div onClick={(e) => e.stopPropagation()} className="flex items-center">
+          <input
+            type="checkbox"
+            checked={picked.some((p) => p.id === row.original.id)}
+            onChange={() => togglePicked(row.original)}
+            className="accent-primary size-4"
+            aria-label={`Elegir el embarque ${row.original.eco ?? ""} para el seguimiento`}
+          />
+        </div>
+      ),
+    };
     const base = getColumns(incidentTypes, showSale).map((col) =>
       "accessorKey" in col && col.accessorKey === "status"
         ? ({
@@ -542,6 +624,10 @@ export function ShipmentsTable({
                   <ImageDown className="size-4" />
                   Imagen de seguimiento
                 </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setRating(shipment)}>
+                  <Star className="size-4" />
+                  Incidencias y calificación
+                </DropdownMenuItem>
                 {showDelete && (
                   <>
                     <DropdownMenuSeparator />
@@ -557,8 +643,8 @@ export function ShipmentsTable({
         );
       },
     };
-    return [...base, actions];
-  }, [incidentTypes, showSale, canDelete, isAdmin, generating, generatePdf, canUpdate, savingStatus, changeStatus, downloadTracking]);
+    return [select, ...base, actions];
+  }, [incidentTypes, showSale, canDelete, isAdmin, generating, generatePdf, canUpdate, savingStatus, changeStatus, downloadTracking, picked, togglePicked]);
 
   async function deleteShipment(confirmEmail: string) {
     if (!deleting) return;
@@ -616,6 +702,57 @@ export function ShipmentsTable({
   return (
     <>
     <TrackingImageDialog preview={trackingPreview} onClose={closeTrackingPreview} />
+    <IncidentRatingDialog
+      target={
+        rating && {
+          id: rating.id,
+          eco: rating.eco,
+          legalName: rating.legalName,
+          pickupDate: rating.pickupDate,
+          deliveryDate: rating.deliveryDate,
+          createdAt: rating.createdAt,
+          incident: rating.incident,
+          incidentTypes: shipmentIncidentTypes(rating),
+        }
+      }
+      scope="operativa"
+      saveIncident={saveIncident}
+      incidentLocked={
+        !rating
+          ? null
+          : !canUpdate
+            ? "No tienes permiso para editar embarques; sí puedes calificar al transportista."
+            : shipmentLockReason(rating)
+              ? "Embarque cerrado: para cambiar su incidencia hay que reabrirlo. La incidencia financiera se registra en Finanzas."
+              : null
+      }
+      onClose={() => setRating(null)}
+      onSaved={() => {
+        setRating(null);
+        refetch();
+      }}
+    />
+    {picked.length > 0 && (
+      <div className="bg-primary/5 border-primary/30 mb-3 flex flex-col gap-2 rounded-lg border p-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+        <span>
+          <b>{picked.length}</b> {picked.length === 1 ? "embarque elegido" : "embarques elegidos"} para el seguimiento
+          <span className="text-muted-foreground"> · {picked.map((p) => p.eco ?? "sin ECO").join(", ")}</span>
+        </span>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="ghost" onClick={() => setPicked([])} disabled={boardBusy !== null}>
+            Quitar selección
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => void trackingBoard("pdf")} disabled={boardBusy !== null}>
+            {boardBusy === "pdf" ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}
+            Seguimiento en PDF
+          </Button>
+          <Button size="sm" onClick={() => void trackingBoard("image")} disabled={boardBusy !== null}>
+            {boardBusy === "image" ? <Loader2 className="size-4 animate-spin" /> : <ImageDown className="size-4" />}
+            Seguimiento en imagen
+          </Button>
+        </div>
+      </div>
+    )}
     <RowDeleteDialog
       open={deleting !== null}
       title="¿Eliminar embarque?"

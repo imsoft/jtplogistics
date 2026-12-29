@@ -12,6 +12,8 @@ export interface TrackingPreview {
   blob: Blob;
   fileName: string;
   eco: string | null;
+  /** Seguimiento de varios embarques: imagen ancha en vez de cuadrada. */
+  count?: number;
 }
 
 /**
@@ -45,14 +47,14 @@ export function TrackingImageDialog({ preview, onClose }: { preview: TrackingPre
 
   return (
     <Dialog open={preview !== null} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className={preview?.count ? "sm:max-w-4xl" : "sm:max-w-xl"}>
         <DialogHeader>
-          <DialogTitle>Imagen de seguimiento{preview?.eco ? ` · ${preview.eco}` : ""}</DialogTitle>
+          <DialogTitle>{preview?.count ? `Seguimiento de ${preview.count} embarques` : `Imagen de seguimiento${preview?.eco ? ` · ${preview.eco}` : ""}`}</DialogTitle>
           <DialogDescription>Revísala antes de mandarla al cliente.</DialogDescription>
         </DialogHeader>
         {preview && (
           // eslint-disable-next-line @next/next/no-img-element -- es un blob local, no pasa por next/image
-          <img src={preview.url} alt={`Seguimiento del embarque ${preview.eco ?? ""}`} className="aspect-square w-full rounded-lg border" />
+          <img src={preview.url} alt={preview.count ? `Seguimiento de ${preview.count} embarques` : `Seguimiento del embarque ${preview.eco ?? ""}`} className={preview.count ? "max-h-[65vh] w-full rounded-lg border object-contain" : "aspect-square w-full rounded-lg border"} />
         )}
         <DialogFooter className="gap-2 sm:justify-between">
           <Button type="button" variant="ghost" onClick={onClose}>

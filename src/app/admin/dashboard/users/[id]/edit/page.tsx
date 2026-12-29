@@ -13,6 +13,7 @@ import { CarrierRoutesManager } from "@/components/dashboard/users/carrier-route
 import { CarrierRouteAdder } from "@/components/dashboard/users/carrier-route-adder";
 import { CarrierMembersManager } from "@/components/dashboard/users/carrier-members-manager";
 import { CarrierCompanyEditor } from "@/components/dashboard/users/carrier-company-editor";
+import { AvatarUpload } from "@/components/ui/avatar-upload";
 import { DeleteUserButton } from "@/components/dashboard/users/delete-user-button";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) {
@@ -69,6 +70,14 @@ export default async function EditUserPage({ params }: { params: Promise<{ id: s
 
       {isCarrierCompany && (
         <>
+          <section className="space-y-2">
+            <h2 className={sectionTitle}>Foto de perfil</h2>
+            <div className="flex items-center gap-4">
+              <AvatarUpload currentImage={user.image} name={displayName} endpoint={`/api/admin/carriers/${id}/avatar`} size={72} />
+              <p className="text-muted-foreground text-xs">Haz clic en la foto para cambiarla. Es la que se ve en el perfil del proveedor.</p>
+            </div>
+          </section>
+
           <section className="space-y-2">
             <h2 className={sectionTitle}>Datos de la empresa y contactos</h2>
             <CarrierCompanyEditor carrierId={id} backHref={profileHref} embedded />

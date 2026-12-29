@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 import { DataTableSkeleton } from "@/components/ui/skeletons";
 import { useRouter } from "next/navigation";
-import { Trash2 } from "lucide-react";
+import { Star, Trash2 } from "lucide-react";
+import { IncidentRatingDialog } from "@/components/dashboard/resources/incident-rating-dialog";
 import { toast } from "sonner";
 import { useAdminFetch } from "@/hooks/use-admin-fetch";
 import { type ColumnDef } from "@tanstack/react-table";
@@ -169,7 +170,6 @@ export function FinancesTable({
   const [clearing, setClearing] = useState<FinanceListRow | null>(null);
   const columns = useMemo(() => {
     const base = getColumns();
-    if (!canDelete) return base;
     const actions: ColumnDef<FinanceListRow> = {
       id: "actions",
       // Pegada al borde derecho: en laptops la tabla se recorre de lado y el
@@ -178,22 +178,32 @@ export function FinancesTable({
       enableSorting: false,
       enableHiding: false,
       header: () => <span className="sr-only">Acciones</span>,
-      cell: ({ row }) =>
-        row.original.sale == null && row.original.cost == null ? null : (
+      cell: ({ row }) => (
+        <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
           <Button
             variant="ghost"
             size="icon"
             className="size-7"
-            aria-label={`Quitar tarifas del embarque ${row.original.eco ?? ""}`}
-            title="Quitar tarifas"
-            onClick={(e) => {
-              e.stopPropagation();
-              setClearing(row.original);
-            }}
+            aria-label={`Incidencias y calificación del embarque ${row.original.eco ?? ""}`}
+            title="Incidencias y calificación"
+            onClick={() => setRating(row.original)}
           >
-            <Trash2 className="text-destructive size-3.5" />
+            <Star className="size-3.5" />
           </Button>
-        ),
+          {canDelete && (row.original.sale != null || row.original.cost != null) && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              aria-label={`Quitar tarifas del embarque ${row.original.eco ?? ""}`}
+              title="Quitar tarifas"
+              onClick={() => setClearing(row.original)}
+            >
+              <Trash2 className="text-destructive size-3.5" />
+            </Button>
+          )}
+        </div>
+      ),
     };
     return [...base, actions];
   }, [canDelete]);
@@ -202,6 +212,17 @@ export function FinancesTable({
     "Error al cargar finanzas"
   );
   const [incidentFilter, setIncidentFilter] = useState("all");
+  // Incidencia financiera (varios tipos) y calificación del transportista desde la tabla.
+  const [rating, setRating] = useState<FinanceListRow | null>(null);
+  async function saveFinanceIncident(incident: string, types: string[]) {
+    if (!rating) return;
+    const res = await fetch(`${endpoint}/${rating.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ financeIncident: incident, financeIncidentTypes: types }),
+    });
+    if (!res.ok) throw new Error(((await res.json().catch(() => ({}))) as { error?: string }).error ?? "No se pudo guardar la incidencia.");
+  }
   // Ordenados por ECO (así salen también al exportar) y filtrados por incidencia.
   const visibleRows = useMemo(() => {
     const filtered =
@@ -247,6 +268,27 @@ export function FinancesTable({
       confirmLabel="Quitar tarifas"
       onConfirm={clearTariffs}
       onClose={() => setClearing(null)}
+    />
+    <IncidentRatingDialog
+      target={
+        rating && {
+          id: rating.id,
+          eco: rating.eco,
+          legalName: rating.legalName,
+          pickupDate: rating.pickupDate,
+          deliveryDate: rating.deliveryDate,
+          createdAt: rating.createdAt,
+          incident: rating.financeIncident ?? null,
+          incidentTypes: rating.financeIncidentTypes ?? [],
+        }
+      }
+      scope="financiera"
+      saveIncident={saveFinanceIncident}
+      onClose={() => setRating(null)}
+      onSaved={() => {
+        setRating(null);
+        reload();
+      }}
     />
     <DataTable<FinanceListRow, unknown>
       exportTitle="Tabla de finanzas"

@@ -13,11 +13,13 @@ import { AppSelect } from "@/components/ui/app-select";
 import { useUnitTypes } from "@/hooks/use-unit-types";
 import { SHIPMENT_STATUSES } from "@/lib/shipment-statuses";
 import { useIncidentTypes } from "@/hooks/use-incident-types";
+import { incidentBadgeClass } from "@/lib/constants/incident-colors";
+import { shipmentIncidentTypes } from "@/components/dashboard/resources/incident-type-badge";
 import { getIncidentSelectOptions, incidentAllowsIncidentType } from "@/lib/incident-yes-no";
 import { carrierByOption, carrierProviderSelectOptions } from "@/lib/carrier-provider-options";
 import { shipmentLockReason } from "@/lib/shipment-lock";
 import { formatMxn, formatMxnLive, parseMxn } from "@/lib/utils";
-import { CalendarDays, CircleCheck, CircleDollarSign, MapPin, Plus, Trash2, TriangleAlert, Truck } from "lucide-react";
+import { CalendarDays, Check, CircleCheck, CircleDollarSign, MapPin, Plus, Trash2, TriangleAlert, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ShipmentLettersButton } from "@/components/dashboard/resources/instruction-letter-button";
 import { CartaPorteSection } from "@/components/dashboard/resources/carta-porte-section";
@@ -96,8 +98,8 @@ export function ShipmentForm({
   const [incident, setIncident] = useState(initialValues.incident ?? "");
   // Si la incidencia guardada no admite tipo, se arranca sin él (el onChange
   // de la incidencia lo limpia en los demás casos).
-  const [incidentType, setIncidentType] = useState(
-    incidentAllowsIncidentType(initialValues.incident ?? "") ? initialValues.incidentType ?? "" : ""
+  const [incidentTypeList, setIncidentTypeList] = useState<string[]>(
+    incidentAllowsIncidentType(initialValues.incident ?? "") ? shipmentIncidentTypes(initialValues) : []
   );
   const [status, setStatus] = useState<ShipmentStatus>(initialValues.status ?? "pending");
   const [sale, setSale] = useState(initialValues.sale != null ? formatMxn(initialValues.sale) : "");
@@ -235,14 +237,12 @@ export function ShipmentForm({
 
   const incidentSelectOptions = useMemo(() => getIncidentSelectOptions(incident), [incident]);
 
+  // Los tipos guardados que ya no están en el catálogo se siguen mostrando.
   const incidentTypeOptions = useMemo(() => {
-    const t = incidentType.trim();
     const values = incidentTypes.map((x) => x.value);
-    if (t && !values.includes(t)) {
-      return [{ value: t, label: t }, ...incidentTypes];
-    }
-    return incidentTypes;
-  }, [incidentTypes, incidentType]);
+    const gone = incidentTypeList.filter((t) => !values.includes(t)).map((t) => ({ value: t, label: t, color: null as string | null }));
+    return [...gone, ...incidentTypes];
+  }, [incidentTypes, incidentTypeList]);
 
   const canPickIncidentType = incidentAllowsIncidentType(incident);
 
@@ -388,7 +388,8 @@ export function ShipmentForm({
       reference,
       cartaPorte,
       incident,
-      incidentType: canPickIncidentType ? incidentType : "",
+      incidentType: canPickIncidentType ? incidentTypeList[0] ?? "" : "",
+      incidentTypes: canPickIncidentType ? incidentTypeList : [],
       status,
     });
   }
@@ -613,7 +614,7 @@ export function ShipmentForm({
             value={incident}
             onValueChange={(v) => {
               setIncident(v);
-              if (!incidentAllowsIncidentType(v)) setIncidentType("");
+              if (!incidentAllowsIncidentType(v)) setIncidentTypeList([]);
             }}
             options={incidentSelectOptions}
             disabled={isClosed}
@@ -621,15 +622,34 @@ export function ShipmentForm({
           />
         </div>
         <div className="space-y-2">
-          <Label htmlFor="shipment-incidentType">Tipo de incidencia</Label>
-          <AppSelect
-            value={canPickIncidentType ? incidentType : ""}
-            onValueChange={setIncidentType}
-            options={incidentTypeOptions}
-            disabled={isClosed || !canPickIncidentType}
-            className="w-full"
-          />
-          {!canPickIncidentType && !isClosed && <p className="text-muted-foreground text-xs">Se activa si hubo incidencia.</p>}
+          <Label>Tipos de incidencia</Label>
+          {canPickIncidentType ? (
+            <>
+              <div className="flex flex-wrap gap-2">
+                {incidentTypeOptions.map((t) => {
+                  const on = incidentTypeList.includes(t.value);
+                  return (
+                    <button
+                      key={t.value}
+                      type="button"
+                      aria-pressed={on}
+                      disabled={isClosed}
+                      onClick={() => setIncidentTypeList(on ? incidentTypeList.filter((v) => v !== t.value) : [...incidentTypeList, t.value])}
+                      className={`inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-60 ${
+                        on ? `border-transparent ${incidentBadgeClass(t.color)}` : "text-muted-foreground hover:bg-muted"
+                      }`}
+                    >
+                      {on && <Check className="size-3.5" aria-hidden />}
+                      {t.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {!isClosed && <p className="text-muted-foreground text-xs">Puedes marcar varios.</p>}
+            </>
+          ) : (
+            <p className="text-muted-foreground text-xs">{isClosed ? "Sin incidencia." : "Se activan si hubo incidencia."}</p>
+          )}
         </div>
         <div className="space-y-2 sm:col-span-2">
         <Label htmlFor="shipment-comments">Comentarios</Label>

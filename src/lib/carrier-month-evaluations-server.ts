@@ -26,6 +26,7 @@ export interface MonthShipment {
   status: string;
   incident: boolean;
   incidentType: string | null;
+  incidentTypes: string[];
 }
 
 export interface PersonMonthEvaluation {
@@ -94,7 +95,7 @@ export async function monthOverview(month: string, viewer: { id: string; role?: 
       },
       select: {
         id: true, eco: true, client: true, origin: true, destination: true, legalName: true,
-        status: true, deliveryOutcome: true, incident: true, incidentType: true,
+        status: true, deliveryOutcome: true, incident: true, incidentType: true, incidentTypes: true,
         pickupDate: true, deliveryDate: true, createdAt: true,
       },
     }),
@@ -146,8 +147,9 @@ export async function monthOverview(month: string, viewer: { id: string; role?: 
     const incidentsByType: Record<string, number> = {};
     for (const s of list) {
       if (!hasIncident(s.incident)) continue;
-      const t = s.incidentType?.trim() || "sin_tipo";
-      incidentsByType[t] = (incidentsByType[t] ?? 0) + 1;
+      // Un embarque con varios tipos cuenta en cada uno.
+      const types = s.incidentTypes.length ? s.incidentTypes : [s.incidentType?.trim() || "sin_tipo"];
+      for (const t of types) incidentsByType[t] = (incidentsByType[t] ?? 0) + 1;
     }
     return {
       legalName: name,
@@ -164,6 +166,7 @@ export async function monthOverview(month: string, viewer: { id: string; role?: 
           status: shipmentStatusLabel(ratingStatus(s.status, s.deliveryOutcome)),
           incident: hasIncident(s.incident),
           incidentType: s.incidentType,
+          incidentTypes: s.incidentTypes,
         }))
         .sort((a, b) => (a.eco ?? "").localeCompare(b.eco ?? "", "es", { numeric: true })),
       evaluations: evals,

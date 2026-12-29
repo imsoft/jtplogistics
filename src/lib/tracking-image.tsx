@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { prisma } from "@/lib/db";
 import { BRAND } from "@/lib/email-layout";
-import { trackingCard, trackingFileName } from "@/lib/shipment-tracking";
+import { trackingCard, trackingFileName, type TrackingCard } from "@/lib/shipment-tracking";
 
 /**
  * Imagen cuadrada de seguimiento (1080 × 1080, para WhatsApp) con la imagen de
@@ -368,6 +368,161 @@ export async function renderTrackingImage(
         "Content-Disposition": `attachment; filename="${trackingFileName(s.eco)}"`,
         "Cache-Control": "private, no-store",
       },
+    },
+  );
+}
+
+/** Máximo de embarques en un solo seguimiento (imagen o PDF). */
+export const TRACKING_BOARD_MAX = 25;
+
+/** Las tarjetas de varios embarques, en el orden en que se pidieron (los que no existen se omiten). */
+export async function loadTrackingCards(ids: string[]): Promise<TrackingCard[]> {
+  const rows = await prisma.shipment.findMany({
+    where: { id: { in: ids } },
+    select: {
+      id: true,
+      eco: true,
+      reference: true,
+      client: true,
+      origin: true,
+      destination: true,
+      pickupDate: true,
+      deliveryDate: true,
+      operatorName: true,
+      status: true,
+      cartaPorte: true,
+    },
+  });
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return ids.flatMap((id) => {
+    const r = byId.get(id);
+    return r ? [trackingCard(r)] : [];
+  });
+}
+
+const BOARD_WIDTH = 1800;
+const BOARD_ROW = 112;
+// Anchos de columna (suman el ancho útil: 1800 − 2 × 48).
+const BOARD_COLS = [
+  { key: "eco", label: "ECO", width: 230 },
+  { key: "route", label: "Origen → destino", width: 340 },
+  { key: "final", label: "Destino final", width: 230 },
+  { key: "ref", label: "Referencia", width: 160 },
+  { key: "pickup", label: "Carga", width: 170 },
+  { key: "delivery", label: "Entrega", width: 170 },
+  { key: "operator", label: "Operador", width: 220 },
+  { key: "status", label: "Estatus", width: 124 },
+] as const;
+
+function BoardCell({ width, children }: { width: number; children: React.ReactNode }) {
+  return <div style={{ display: "flex", flexDirection: "column", justifyContent: "center", width, paddingRight: 14 }}>{children}</div>;
+}
+
+const boardText = { fontSize: 22, fontWeight: 700, color: BRAND.text } as const;
+const boardSub = { fontSize: 18, color: BRAND.muted, marginTop: 2 } as const;
+
+/**
+ * Un solo seguimiento con varios embarques (una fila por embarque), para
+ * mandarle al cliente el estado de todos de una vez. Alto según las filas.
+ */
+export async function renderTrackingBoard(cards: TrackingCard[], requestUrl: string): Promise<ImageResponse> {
+  const logo = await loadLogo(requestUrl);
+  const fonts = await loadFonts();
+  const today = new Intl.DateTimeFormat("es-MX", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Mexico_City" }).format(new Date());
+  // Si todos son del mismo cliente va en el encabezado; si no, bajo cada ECO.
+  const clients = [...new Set(cards.map((c) => c.client))];
+  const oneClient = clients.length === 1 ? clients[0] : null;
+  const height = 230 + 64 + cards.length * BOARD_ROW + 96;
+
+  return new ImageResponse(
+    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", backgroundColor: "#FFFFFF", fontFamily: "Geist" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "28px 48px 20px", height: 230 }}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- next/og necesita <img> */}
+        <img src={logo} width={190} height={190} style={{ margin: "-30px 0 -30px -20px" }} alt="" />
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
+          <div style={{ fontSize: 56, fontWeight: 700, color: BRAND.blue, letterSpacing: 1 }}>SEGUIMIENTO JTP</div>
+          <div style={{ fontSize: 24, color: BRAND.muted, marginTop: 4 }}>
+            {`${oneClient && oneClient !== "—" ? `${oneClient} · ` : ""}${cards.length} embarques · ${today}`.toUpperCase()}
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", margin: "0 48px", borderRadius: 20, backgroundColor: BRAND.background, overflow: "hidden" }}>
+        <div style={{ display: "flex", alignItems: "center", height: 64, padding: "0 24px", backgroundColor: BRAND.blue }}>
+          {BOARD_COLS.map((col) => (
+            <div key={col.key} style={{ display: "flex", width: col.width, fontSize: 18, fontWeight: 700, color: "#FFFFFF", letterSpacing: 1.5 }}>
+              {col.label.toUpperCase()}
+            </div>
+          ))}
+        </div>
+        {cards.map((c, i) => (
+          <div
+            key={i}
+            style={{ display: "flex", alignItems: "center", height: BOARD_ROW, padding: "0 24px", backgroundColor: i % 2 === 0 ? "#FFFFFF" : BRAND.background, borderTop: `2px solid ${BRAND.border}` }}
+          >
+            <BoardCell width={BOARD_COLS[0].width}>
+              <div style={{ ...boardText, color: BRAND.blue }}>{c.eco.toUpperCase()}</div>
+              {!oneClient && <div style={boardSub}>{c.client.toUpperCase().slice(0, 34)}</div>}
+            </BoardCell>
+            <BoardCell width={BOARD_COLS[1].width}>
+              <div style={boardText}>{c.origin.toUpperCase().slice(0, 24)}</div>
+              <div style={{ ...boardSub, color: BRAND.text }}>{`→ ${c.destination.toUpperCase().slice(0, 28)}`}</div>
+            </BoardCell>
+            <BoardCell width={BOARD_COLS[2].width}>
+              <div style={{ ...boardText, fontSize: 20 }}>{c.finalDestination.toUpperCase().slice(0, 40)}</div>
+            </BoardCell>
+            <BoardCell width={BOARD_COLS[3].width}>
+              <div style={{ ...boardText, fontSize: 20 }}>{c.reference.toUpperCase().slice(0, 24)}</div>
+            </BoardCell>
+            <BoardCell width={BOARD_COLS[4].width}>
+              <div style={boardText}>{c.pickupDate}</div>
+            </BoardCell>
+            <BoardCell width={BOARD_COLS[5].width}>
+              <div style={boardText}>{c.deliveryDate}</div>
+              {c.deliveryTime !== "—" && <div style={boardSub}>{c.deliveryTime.toUpperCase()}</div>}
+            </BoardCell>
+            <BoardCell width={BOARD_COLS[6].width}>
+              <div style={{ ...boardText, fontSize: 20 }}>{c.operator.toUpperCase().slice(0, 34)}</div>
+            </BoardCell>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                textAlign: "center",
+                width: BOARD_COLS[7].width + 12,
+                minHeight: 56,
+                padding: "8px 10px",
+                borderRadius: 12,
+                backgroundColor: c.status.bg,
+                color: "#FFFFFF",
+                fontSize: 17,
+                fontWeight: 700,
+              }}
+            >
+              {c.status.label.toUpperCase()}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "26px 48px", fontSize: 22, color: BRAND.muted, marginTop: "auto" }}>
+        <div style={{ display: "flex" }}>JTP LOGISTICS · EL MEJOR SOCIO COMERCIAL</div>
+        <div style={{ display: "flex", color: BRAND.blue, fontWeight: 700 }}>JTP.COM.MX</div>
+      </div>
+    </div>,
+    {
+      width: BOARD_WIDTH,
+      height,
+      ...(fonts
+        ? {
+            fonts: [
+              { name: "Geist", data: fonts.regular, weight: 400 as const, style: "normal" as const },
+              { name: "Geist", data: fonts.bold, weight: 700 as const, style: "normal" as const },
+            ],
+          }
+        : {}),
+      headers: { "Content-Disposition": `attachment; filename="seguimiento-embarques.png"`, "Cache-Control": "private, no-store" },
     },
   );
 }

@@ -5,7 +5,7 @@ import { SHIPMENT_STATUS_VALUES } from "@/lib/shipment-statuses";
 import { searchTerms } from "@/lib/search";
 import { readExtraCosts } from "@/lib/shipment-extras";
 import { cartaPorteForDb, readCartaPorte } from "@/lib/carta-porte";
-import { incidentAllowsIncidentType } from "@/lib/incident-yes-no";
+import { resolveIncidentTypes } from "@/lib/incident-yes-no";
 import { adminHandler } from "@/lib/api-handler";
 import { logAudit } from "@/lib/audit-log";
 import { findFinanceForShipment } from "@/lib/finance-shipment-match";
@@ -52,6 +52,7 @@ function toJson(s: {
   cartaPorte?: unknown;
   incident: string | null;
   incidentType: string | null;
+  incidentTypes: string[];
   status: string;
   createdAt: Date;
 }) {
@@ -78,6 +79,7 @@ function toJson(s: {
     cartaPorte: s.cartaPorte ? readCartaPorte(s.cartaPorte) : null,
     incident: s.incident,
     incidentType: s.incidentType,
+    incidentTypes: s.incidentTypes,
     status: s.status,
     createdAt: s.createdAt.toISOString(),
   };
@@ -116,7 +118,7 @@ export function GET(request: Request) {
         ...(SEARCH_FIELDS.flatMap((field) =>
           searchTerms(q).map((term) => ({ [field]: { contains: term, mode: "insensitive" as Prisma.QueryMode } }))
         ) as Prisma.ShipmentWhereInput[]),
-        ...(incidentTypes.length ? [{ incidentType: { in: incidentTypes.map((t) => t.value) } }] : []),
+        ...(incidentTypes.length ? [{ incidentTypes: { hasSome: incidentTypes.map((t) => t.value) } }] : []),
         ...(unitTypes.length ? [{ unit: { in: unitTypes.map((t) => t.value) } }] : []),
       ];
     }
@@ -178,6 +180,7 @@ export function POST(request: Request) {
 
     const validStatuses: string[] = [...SHIPMENT_STATUS_VALUES];
 
+    const newIncidentTypes = resolveIncidentTypes(incident, (body as Record<string, unknown>).incidentTypes ?? incidentType);
     const shipment = await prisma.shipment.create({
       data: {
         eco: eco?.trim() || null,
@@ -200,7 +203,8 @@ export function POST(request: Request) {
         cartaPorte: cartaPorteForDb((body as Record<string, unknown>).cartaPorte) ?? Prisma.DbNull,
         incident: incident?.trim() || null,
         // Sin incidencia no hay tipo de incidencia.
-        incidentType: incidentAllowsIncidentType(incident ?? "") ? incidentType?.trim() || null : null,
+        incidentType: newIncidentTypes[0] ?? null,
+        incidentTypes: newIncidentTypes,
         ...tariffs.data,
         deliveryOutcome: isDeliveryOutcome(status) ? status : null,
         ...(status && validStatuses.includes(status) && { status: status as "pending" }),

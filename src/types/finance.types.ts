@@ -18,6 +18,7 @@ export interface Finance {
   comments: string | null;
   incident: string | null;
   incidentType: string | null;
+  incidentTypes: string[];
   createdAt: string;
 }
 
@@ -45,6 +46,7 @@ export interface FinanceListRow extends Partial<FinanceRowExtras> {
   comments: string | null;
   incident: string | null;
   incidentType: string | null;
+  incidentTypes: string[];
   createdAt: string;
 }
 

@@ -14,7 +14,7 @@ import { MonthPicker } from "@/components/ui/month-picker";
 import { StarInput, StarRating } from "@/components/ui/star-rating";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SAVE_CHANGES, removeItem, useConfirm } from "@/components/ui/confirm-provider";
-import { IncidentTypeBadge } from "@/components/dashboard/resources/incident-type-badge";
+import { IncidentTypeBadge, IncidentTypeBadges, shipmentIncidentTypes } from "@/components/dashboard/resources/incident-type-badge";
 import { useIncidentTypes } from "@/hooks/use-incident-types";
 import { monthLabel, toHalfStars } from "@/lib/carrier-evaluation";
 import type { CarrierMonthRow, MonthOverview } from "@/lib/carrier-month-evaluations-server";
@@ -351,7 +351,7 @@ function EvaluateForm({
                     {s.origin ?? "—"} → {s.destination ?? "—"}
                   </span>
                   <span className="text-muted-foreground shrink-0">{s.status}</span>
-                  {s.incident && (s.incidentType ? <IncidentTypeBadge value={s.incidentType} types={incidentTypes} /> : <span className="rounded-full bg-muted px-2 py-0.5">Incidencia</span>)}
+                  {s.incident && (shipmentIncidentTypes(s).length > 0 ? <IncidentTypeBadges values={shipmentIncidentTypes(s)} types={incidentTypes} /> : <span className="rounded-full bg-muted px-2 py-0.5">Incidencia</span>)}
                 </div>
               ))}
             </div>

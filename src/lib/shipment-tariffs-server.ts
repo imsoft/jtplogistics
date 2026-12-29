@@ -25,6 +25,7 @@ function financeData(s: Shipment) {
     comments: s.comments,
     incident: s.incident,
     incidentType: s.incidentType,
+    incidentTypes: s.incidentTypes,
   };
 }
 

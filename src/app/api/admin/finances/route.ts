@@ -24,6 +24,9 @@ function rowFromShipmentAndFinance(
     comments: string | null;
     incident: string | null;
     incidentType: string | null;
+    incidentTypes: string[];
+    financeIncident?: string | null;
+    financeIncidentTypes?: string[];
     sale?: number | null;
     cost?: number | null;
     extraCosts?: unknown;
@@ -65,6 +68,10 @@ function rowFromShipmentAndFinance(
     comments: shipment.comments,
     incident: shipment.incident,
     incidentType: shipment.incidentType,
+    incidentTypes: shipment.incidentTypes,
+    // Para registrar la incidencia financiera desde la tabla.
+    financeIncident: shipment.financeIncident ?? null,
+    financeIncidentTypes: shipment.financeIncidentTypes ?? [],
     createdAt: shipment.createdAt.toISOString(),
   };
 }
