@@ -240,7 +240,33 @@ export function DocumentDetailView({
             <ProfileField label="Fecha" value={shortDay(doc.issueDate)} />
             <ProfileField label="Vence" value={shortDay(doc.dueDate)} />
             <ProfileField label="Método de pago" value={doc.paymentMethod === "PUE" ? "PUE · Una sola exhibición" : "PPD · Parcialidades o diferido"} />
-            <ProfileField label="Concepto" value={doc.concept} />
+            {doc.lines.length > 1 ? (
+              <div className="sm:col-span-2">
+                <p className="text-muted-foreground mb-1.5 text-xs">Conceptos</p>
+                <div className="overflow-x-auto rounded-md border">
+                  <table className="w-full min-w-max text-sm md:min-w-0">
+                    <thead>
+                      <tr className="bg-muted/40 border-b">
+                        <th className="px-3 py-2 text-left font-medium">Concepto</th>
+                        <th className="px-3 py-2 text-right font-medium">Importe</th>
+                        <th className="px-3 py-2 text-right font-medium">IVA</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {doc.lines.map((l, i) => (
+                        <tr key={i} className="border-b last:border-0">
+                          <td className="px-3 py-2">{l.concept || "—"}</td>
+                          <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{money(l.amount, doc.currency)}</td>
+                          <td className="px-3 py-2 text-right tabular-nums">{Math.round(l.ivaRate * 100)} %</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <ProfileField label="Concepto" value={doc.concept} />
+            )}
             <ProfileField label="Referencia" value={doc.reference} />
             {doc.shipmentId && (
               <ProfileField
@@ -267,7 +293,7 @@ export function DocumentDetailView({
 
         <ProfileSection title="Importes">
             <ProfileField label="Subtotal" value={money(doc.subtotal, doc.currency)} />
-            <ProfileField label={`IVA ${Math.round(doc.ivaRate * 100)} %`} value={money(doc.iva, doc.currency)} />
+            <ProfileField label={new Set(doc.lines.map((l) => l.ivaRate)).size > 1 ? "IVA" : `IVA ${Math.round(doc.ivaRate * 100)} %`} value={money(doc.iva, doc.currency)} />
             {doc.ivaWithheld > 0 && <ProfileField label="Retención de IVA" value={`-${money(doc.ivaWithheld, doc.currency)}`} />}
             {doc.isrWithheld > 0 && <ProfileField label="Retención de ISR" value={`-${money(doc.isrWithheld, doc.currency)}`} />}
             <ProfileField label="Total" value={<b>{money(doc.total, doc.currency)}</b>} />

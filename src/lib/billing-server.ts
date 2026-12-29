@@ -9,6 +9,7 @@ import { requireModuleAccess, type ModuleAction } from "@/lib/module-access";
 import { companyDateKey } from "@/lib/time-clock";
 import { SETTLED_TOLERANCE, computeTotals, documentStatus, r2, type BillingKind, type Currency } from "@/lib/billing";
 import type { CartaPorteSnapshot } from "@/lib/shipment-billing";
+import { conceptFromLines, linesTotals, readBillingLines, type BillingLine } from "@/lib/billing-lines";
 
 /** Sufijo de los permisos: canView/Create/Update/DeleteBilling. */
 export const BILLING_MODULE = "Billing";
@@ -123,6 +124,12 @@ export const DOC_INCLUDE = {
 
 type DocRow = Prisma.BillingDocumentGetPayload<{ include: typeof DOC_INCLUDE }>;
 
+/** Renglones guardados; si no hay o están dañados, ninguno. */
+function readStoredLines(raw: unknown): BillingLine[] {
+  const r = readBillingLines(raw);
+  return r.ok ? r.lines : [];
+}
+
 export function documentToJson(d: DocRow, todayKey = companyDateKey()) {
   const { paid, credited, applied } = appliedOf(d);
   const { status, balance } = documentStatus({
@@ -184,6 +191,8 @@ export function documentToJson(d: DocRow, todayKey = companyDateKey()) {
       createdByName: c.createdBy?.name ?? null,
     })),
     concept: d.concept,
+    /** Renglones de la factura; vacío en las de un solo concepto. */
+    lines: readStoredLines(d.lines),
     reference: d.reference,
     notes: d.notes,
     source: d.source,
@@ -244,8 +253,13 @@ export function readDocumentBody(body: Record<string, unknown>):
   // Los formularios pasan el texto a minúsculas: se comparan sin importar mayúsculas.
   const currency: Currency = upper(body.currency) === "USD" ? "USD" : "MXN";
   const exchangeRate = currency === "USD" ? num(body.exchangeRate) : 1;
-  const subtotal = num(body.subtotal);
-  const ivaRate = body.ivaRate === undefined || body.ivaRate === "" ? 0.16 : num(body.ivaRate);
+  // Con renglones, subtotal, IVA y concepto salen de ellos.
+  const parsedLines = body.lines === undefined ? null : readBillingLines(body.lines);
+  if (parsedLines && !parsedLines.ok) return { ok: false, error: parsedLines.error };
+  const lines = parsedLines?.lines ?? [];
+  const fromLines = lines.length > 0 ? linesTotals(lines) : null;
+  const subtotal = fromLines ? fromLines.subtotal : num(body.subtotal);
+  const ivaRate = fromLines ? fromLines.ivaRate : body.ivaRate === undefined || body.ivaRate === "" ? 0.16 : num(body.ivaRate);
   const withholdingRate = body.withholdingRate === undefined || body.withholdingRate === "" ? 0 : num(body.withholdingRate);
 
   if (!partyName) return { ok: false, error: "Escribe el nombre del cliente o proveedor." };
@@ -266,7 +280,7 @@ export function readDocumentBody(body: Record<string, unknown>):
     return { ok: false, error: "El folio fiscal (UUID) no tiene el formato correcto." };
   }
 
-  const totals = computeTotals({ subtotal, ivaRate, withholdingRate });
+  const totals = fromLines ? linesTotals(lines, withholdingRate) : computeTotals({ subtotal, ivaRate, withholdingRate });
   return {
     ok: true,
     data: {
@@ -289,7 +303,9 @@ export function readDocumentBody(body: Record<string, unknown>):
       isrWithheld: 0,
       total: totals.total,
       paymentMethod: upper(body.paymentMethod) === "PUE" ? "PUE" : "PPD",
-      concept: text(body.concept),
+      concept: (fromLines && conceptFromLines(lines)) || text(body.concept),
+      // Sin la llave no se tocan los renglones guardados; con lista vacía se quitan.
+      ...(parsedLines && { lines: lines.length > 0 ? (lines as unknown as Prisma.InputJsonValue) : Prisma.DbNull }),
       reference: text(body.reference),
       notes: text(body.notes),
       source: typeof body.source === "string" && body.source.toLowerCase() === "alegra" ? "alegra" : "manual",

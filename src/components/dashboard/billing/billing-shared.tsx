@@ -129,6 +129,8 @@ export interface BillingDocument {
   credited: number;
   creditNotes: BillingCreditNoteRow[];
   concept: string | null;
+  /** Renglones de la factura; vacío en las de un solo concepto. */
+  lines: { concept: string; amount: number; ivaRate: number }[];
   reference: string | null;
   notes: string | null;
   source: string;

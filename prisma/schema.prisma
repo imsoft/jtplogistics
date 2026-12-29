@@ -1779,6 +1779,8 @@ model BillingDocument {
   total         Float             @map("total")
   paymentMethod CfdiPaymentMethod @default(PPD) @map("payment_method")
   concept       String?           @map("concept")
+  /// Conceptos de la factura: [{ concept, amount, ivaRate }]. Nulo si es de un solo concepto.
+  lines         Json?             @map("lines")
   /// ECO o referencia de los embarques que cubre.
   reference     String?           @map("reference")
   notes         String?           @map("notes")

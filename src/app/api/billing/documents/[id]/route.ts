@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { logAudit } from "@/lib/audit-log";
 import { SETTLED_TOLERANCE, closestWithholdingRate, r2 } from "@/lib/billing";
@@ -117,6 +118,8 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
     }
     const data = {
       ...parsed.data,
+      // Editada sin renglones y con otro subtotal: el desglose guardado ya no cuadra y se quita.
+      ...(body.lines === undefined && parsed.data.subtotal !== doc.subtotal && { lines: Prisma.DbNull }),
       ...(doc.kind === "payable" && { clientId: null }),
       // La que salió de un embarque lo sigue diciendo aunque se edite.
       ...(doc.source === "shipment" && parsed.data.source !== "alegra" && { source: "shipment" }),
